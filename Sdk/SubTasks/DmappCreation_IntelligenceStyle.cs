@@ -217,5 +217,14 @@
 
             return frontmatter;
         }
+
+        internal sealed class IntelligenceSourceFile
+        {
+            public string FullPath { get; set; }
+
+            public string RelativePath { get; set; }
+
+            public string Content { get; set; }
+        }
     }
 }

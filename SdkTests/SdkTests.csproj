@@ -35,6 +35,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Sdk\Sdk.csproj" />
+    <ProjectReference Include="..\Sdk.Intelligence\Sdk.Intelligence.csproj" />
   </ItemGroup>
 
   <ItemGroup>
