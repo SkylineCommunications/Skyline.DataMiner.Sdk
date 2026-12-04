@@ -6,6 +6,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
 {
     using System;
     using System.Collections.Generic;
+    using System.Collections.Immutable;
     using System.Diagnostics;
     using System.Linq;
     using System.Management.Automation;
@@ -30,7 +31,6 @@ namespace Skyline.DataMiner.Sdk.Tasks
     using Skyline.DataMiner.CICD.DMApp.Common;
     using Skyline.DataMiner.CICD.FileSystem;
     using Skyline.DataMiner.CICD.FileSystem.DirectoryInfoWrapper;
-    using Skyline.DataMiner.CICD.Loggers;
     using Skyline.DataMiner.Sdk.Helpers;
     using Skyline.DataMiner.Sdk.Shell;
     using Skyline.DataMiner.Sdk.SubTasks;
@@ -60,7 +60,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
 
         private bool cancel;
 
-        internal ILogCollector Logger;
+        internal ISdkLogCollector Logger;
 
         #region Properties set from targets file
 
@@ -104,6 +104,12 @@ namespace Skyline.DataMiner.Sdk.Tasks
                                   $"Properties - CatalogPublishKeyName: '{CatalogPublishKeyName}'";
 
             Logger.ReportDebug(debugMessage);
+
+            if (DataMinerProjectTypeConverter.ToEnum(ProjectType) == DataMinerProjectType.WebApplication)
+            {
+                Log.LogError("Web applications don't produce their own package. Include the project in a package project instead.");
+                return false;
+            }
 
             Stopwatch timer = Stopwatch.StartNew();
             PackageCreationData preparedData;
@@ -532,7 +538,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
             List<string> projectsToInclude = new List<string>();
             var solutionProjectsMap = new Dictionary<string, List<Project>>(StringComparer.OrdinalIgnoreCase);
 
-            using (var projectCollection = new Microsoft.Build.Evaluation.ProjectCollection())
+            using (var projectCollection = new Microsoft.Build.Evaluation.ProjectCollection(preparedData.GlobalProperties))
             {
                 foreach (string includedProjectPath in includedProjectPaths)
                 {
@@ -551,7 +557,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
 
                     if (!loadedProjects.TryGetValue(includedProjectPath, out Project includedProject))
                     {
-                        includedProject = Project.Load(includedProjectPath);
+                        includedProject = Project.Load(includedProjectPath, preparedData.GlobalProperties);
 
                         if (includedProject.DataMinerProjectType == DataMinerProjectType.AutomationScript
                             || includedProject.DataMinerProjectType == DataMinerProjectType.AutomationScriptLibrary)
@@ -629,39 +635,52 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 case DataMinerProjectType.AutomationScriptLibrary:
                 case DataMinerProjectType.UserDefinedApi:
                 case DataMinerProjectType.AdHocDataSource: // Could change in the future as this is automation script style (although it doesn't behave as an automation script)
-                {
-                    var automationScript = AutomationScriptStyle.TryBuildingAutomationScript(preparedData, Logger).WaitAndUnwrapException();
-
-                    if (automationScript == null)
                     {
-                        return;
-                    }
+                        var automationScript = AutomationScriptStyle.TryBuildingAutomationScript(preparedData, Logger).WaitAndUnwrapException();
 
-                    appPackageBuilder.WithAutomationScript(automationScript);
-                    break;
-                }
+                        if (automationScript == null)
+                        {
+                            return;
+                        }
+
+                        appPackageBuilder.WithAutomationScript(automationScript);
+                        break;
+                    }
                 case DataMinerProjectType.Package:
                 case DataMinerProjectType.TestPackage:
                     Log.LogError("Including a package project inside another package project is not supported.");
                     break;
 
                 case DataMinerProjectType.Intelligence:
-                {
-                    var buildResult = IntelligenceStyle.TryBuildingIntelligence(preparedData, Logger).WaitAndUnwrapException();
-
-                    if (buildResult == null || !buildResult.Any())
                     {
-                        Logger.ReportDebug($"No intelligence files were generated for project '{preparedData.Project.ProjectName}'.");
-                        return;
+                        var buildResult = IntelligenceStyle.TryBuildingIntelligence(preparedData, Logger).WaitAndUnwrapException();
+
+                        if (buildResult == null || !buildResult.Any())
+                        {
+                            Logger.ReportDebug($"No intelligence files were generated for project '{preparedData.Project.ProjectName}'.");
+                            return;
+                        }
+
+                        foreach (var intelligenceFile in buildResult)
+                        {
+                            appPackageBuilder.WithIntelligenceFile(intelligenceFile);
+                        }
+
+                        break;
                     }
 
-                    foreach (var intelligenceFile in buildResult)
+                case DataMinerProjectType.WebApplication:
                     {
-                        appPackageBuilder.WithIntelligenceFile(intelligenceFile);
-                    }
+                        string zipFilePath = WebApplicationStyle.TryCreatingWebApplicationZip(preparedData, BuildEngine, Logger);
 
-                    break;
-                }
+                        if (zipFilePath == null)
+                        {
+                            return;
+                        }
+
+                        appPackageBuilder.WithZip(zipFilePath, ZipType.WebApp);
+                        break;
+                    }
 
                 default:
                     Log.LogError($"Project {preparedData.Project.ProjectName} could not be added to package due to an unknown DataMinerType.");
@@ -874,8 +893,10 @@ namespace Skyline.DataMiner.Sdk.Tasks
         {
             Logger.ReportDebug("Preparing data");
 
+            var globalProperties = BuildEngine9.GetGlobalProperties().ToImmutableDictionary();
+
             // Parsed project file
-            Project project = Project.Load(ProjectFile);
+            Project project = Project.Load(ProjectFile, globalProperties);
             loadedProjects[project.Path] = project;
 
             // Referenced projects (can be relevant for libraries)
@@ -885,7 +906,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 Logger.ReportDebug($"Loading project reference {projectProjectReference.Path} for project {project.ProjectName}");
                 string projectPath = FileSystem.Instance.Path.Combine(project.ProjectDirectory, projectProjectReference.Path);
                 Logger.ReportDebug($"Resolved project reference: {projectPath}");
-                Project referencedProject = Project.Load(projectPath);
+                Project referencedProject = Project.Load(projectPath, globalProperties);
                 referencedProjects.Add(referencedProject);
                 loadedProjects[projectProjectReference.Path] = referencedProject;
             }
@@ -938,6 +959,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 MinimumRequiredDmVersion = minimumRequiredDmVersion,
                 MinimumRequiredDmWebVersion = minimumRequiredDmWebVersion,
                 TemporaryDirectory = FileSystem.Instance.Directory.CreateTemporaryDirectory(),
+                GlobalProperties = globalProperties
             };
 
             HandleCatalogManifest(packageCreationData);
@@ -1018,7 +1040,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
                     Logger.ReportDebug($"Loading project reference {projectProjectReference.Path} for project {project.ProjectName}");
                     string projectPath = FileSystem.Instance.Path.Combine(project.ProjectDirectory, projectProjectReference.Path);
                     Logger.ReportDebug($"Resolved project reference: {projectPath}");
-                    referencedProject = Project.Load(projectPath);
+                    referencedProject = Project.Load(projectPath, preparedData.GlobalProperties);
                     loadedProjects.Add(projectProjectReference.Path, referencedProject);
                 }
 
@@ -1033,6 +1055,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 MinimumRequiredDmVersion = preparedData.MinimumRequiredDmVersion,
                 MinimumRequiredDmWebVersion = preparedData.MinimumRequiredDmWebVersion,
                 Version = preparedData.Version,
+                GlobalProperties = preparedData.GlobalProperties
             };
         }
 
@@ -1058,7 +1081,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
                     Logger.ReportDebug($"Loading project reference {projectProjectReference.Path} for project {project.ProjectName}");
                     string projectPath = FileSystem.Instance.Path.Combine(project.ProjectDirectory, projectProjectReference.Path);
                     Logger.ReportDebug($"Resolved project reference: {projectPath}");
-                    referencedProject = Project.Load(projectPath);
+                    referencedProject = Project.Load(projectPath, preparedData.GlobalProperties);
                     loadedProjects.Add(projectProjectReference.Path, referencedProject);
                 }
 
@@ -1075,6 +1098,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 MinimumRequiredDmVersion = preparedData.MinimumRequiredDmVersion,
                 MinimumRequiredDmWebVersion = preparedData.MinimumRequiredDmWebVersion,
                 Version = preparedData.Version,
+                GlobalProperties = preparedData.GlobalProperties
             };
         }
 
@@ -1099,6 +1123,8 @@ namespace Skyline.DataMiner.Sdk.Tasks
             public string DataMinerSolutionId { get; set; }
 
             public Guid CatalogId { get; set; }
+
+            public IDictionary<string, string> GlobalProperties { get; set; }
         }
     }
 }
