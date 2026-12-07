@@ -1,0 +1,57 @@
+﻿<Project Sdk="MSTest.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net48;net10.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- NuGet.Frameworks is intentionally copied to the output for net48, see below. -->
+    <DisableMSBuildAssemblyCopyCheck Condition="'$(TargetFramework)' == 'net48'">true</DisableMSBuildAssemblyCopyCheck>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="Moq" />
+    <PackageReference Include="Microsoft.Build.Locator" />
+    <PackageReference Include="YamlDotNet" />
+    <PackageReference Include="Skyline.DataMiner.Intelligence.Schema" />
+    <!--
+      On .NET (net10.0) the dotnet SDK/MSBuild provides its own NuGet.Frameworks, so the runtime asset
+      must be excluded (see MSBuildLocator MSBL001) or MSBuild evaluation fails with an assembly mismatch.
+      On .NET Framework (net48) there is no MSBuild-provided copy, so the assembly must be copied to the
+      output. Otherwise an outdated NuGet.Frameworks is loaded and the (newer) NuGet.Packaging used by the
+      CICD assemblers throws MissingMethodException.
+    -->
+    <PackageReference Include="NuGet.Frameworks" Condition="'$(TargetFramework)' != 'net48'" ExcludeAssets="Runtime" PrivateAssets="all">
+      <IncludeAssets>compile; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="NuGet.Frameworks" Condition="'$(TargetFramework)' == 'net48'" />
+    <PackageReference Include="NuGet.Versioning" Condition="'$(TargetFramework)' != 'net48'" ExcludeAssets="Runtime" PrivateAssets="all">
+      <IncludeAssets>compile; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="NuGet.Versioning" Condition="'$(TargetFramework)' == 'net48'" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sdk.Intelligence\Sdk.Intelligence.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="Test Files\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Test Files\**" Exclude="Test Files\**\.vs\**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageDownload Include="Skyline.DataMiner.Sdk" Version="[2.4.7]" />
+  </ItemGroup>
+
+</Project>
