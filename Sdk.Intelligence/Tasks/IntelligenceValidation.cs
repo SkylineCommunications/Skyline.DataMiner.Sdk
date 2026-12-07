@@ -8,9 +8,6 @@
     using Microsoft.Build.Utilities;
 
     using Skyline.DataMiner.Intelligence.Schema;
-    using Skyline.DataMiner.Sdk.SubTasks;
-
-    using IntelligenceSourceFile = Skyline.DataMiner.Sdk.SubTasks.IntelligenceStyle.IntelligenceSourceFile;
 
     /// <summary>
     /// Validates Markdown-based Intelligence files against their artifact schemas.
@@ -38,7 +35,7 @@
 
             try
             {
-                var intelligenceFiles = IntelligenceStyle.LoadIntelligenceFiles(ProjectDirectory);
+                var intelligenceFiles = Helper.LoadIntelligenceFiles(ProjectDirectory);
                 return ValidateIntelligenceFiles(intelligenceFiles);
             }
             catch (IOException ex)
@@ -48,7 +45,7 @@
             }
         }
 
-        private bool ValidateIntelligenceFiles(IReadOnlyCollection<IntelligenceSourceFile> intelligenceFiles)
+        private bool ValidateIntelligenceFiles(IReadOnlyCollection<Helper.IntelligenceSourceFile> intelligenceFiles)
         {
             var isValid = true;
             foreach (var file in intelligenceFiles)

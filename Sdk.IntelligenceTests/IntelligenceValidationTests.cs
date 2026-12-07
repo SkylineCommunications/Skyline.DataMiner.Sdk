@@ -1,4 +1,4 @@
-namespace SdkTests.Tasks
+namespace Sdk.IntelligenceTests
 {
     using System.IO;
 
@@ -45,6 +45,7 @@ namespace SdkTests.Tasks
                 task.Execute().Should().BeFalse();
                 errors.Should().Contain(error =>
                     error.File.EndsWith("Agents\\agent.md", StringComparison.OrdinalIgnoreCase) &&
+                    error.Message != null &&
                     error.Message.Contains("Agent") &&
                     error.Message.Contains("name"));
             }

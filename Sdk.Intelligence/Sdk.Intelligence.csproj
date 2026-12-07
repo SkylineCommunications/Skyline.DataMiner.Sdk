@@ -40,12 +40,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Sdk\Sdk.csproj" PrivateAssets="all" />
     <PackageReference Include="Skyline.DataMiner.Intelligence.Schema" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="SdkTests" />
+    <InternalsVisibleTo Include="Skyline.DataMiner.Sdk" />
   </ItemGroup>
 
   <Target Name="CopyNuGetPackage" AfterTargets="Pack" Condition="'$(LocalNuGetStorePath)' != '' and '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">

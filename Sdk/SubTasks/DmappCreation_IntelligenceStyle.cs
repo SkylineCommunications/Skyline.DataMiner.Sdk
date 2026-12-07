@@ -3,14 +3,11 @@
     using System;
     using System.Collections.Generic;
     using System.Collections.ObjectModel;
-    using System.IO;
     using System.Linq;
     using System.Threading.Tasks;
 
     using Skyline.AppInstaller;
     using Skyline.AppInstaller.Interfaces;
-    using Skyline.DataMiner.CICD.Assemblers.Common.VisualStudio.Projects;
-    using Skyline.DataMiner.CICD.FileSystem;
     using Skyline.DataMiner.CICD.Loggers;
     using Skyline.DataMiner.Sdk.Helpers;
     using Skyline.DataMiner.Sdk.SubTasks.Intelligence;
@@ -19,6 +16,8 @@
     using YamlDotNet.Serialization.NamingConventions;
 
     using static Skyline.DataMiner.Sdk.Tasks.DmappCreation;
+
+    using IntelligenceHelper = Skyline.DataMiner.Sdk.Intelligence.Helper;
 
     internal static class IntelligenceStyle
     {
@@ -52,7 +51,7 @@
             }
         }
 
-        private static IEnumerable<IAppPackageIntelligenceFile> BuildAgents(IReadOnlyCollection<IntelligenceSourceFile> intelligenceFiles, ILogCollector logger, IDeserializer deserializer)
+        private static IEnumerable<IAppPackageIntelligenceFile> BuildAgents(IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles, ILogCollector logger, IDeserializer deserializer)
         {
 
             foreach (var agent in intelligenceFiles.Where(file =>
@@ -78,7 +77,7 @@
             }
         }
 
-        private static IEnumerable<IAppPackageIntelligenceFile> BuildSkills(IReadOnlyCollection<IntelligenceSourceFile> intelligenceFiles, ILogCollector logger, IDeserializer deserializer)
+        private static IEnumerable<IAppPackageIntelligenceFile> BuildSkills(IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles, ILogCollector logger, IDeserializer deserializer)
         {
             foreach (var skill in intelligenceFiles.Where(file =>
                 file.RelativePath.StartsWith(@"Skills\", StringComparison.OrdinalIgnoreCase) ||
@@ -104,7 +103,7 @@
             }
         }
 
-        private static IEnumerable<IAppPackageIntelligenceFile> BuildDomTools(IReadOnlyCollection<IntelligenceSourceFile> intelligenceFiles, ILogCollector logger, IDeserializer deserializer)
+        private static IEnumerable<IAppPackageIntelligenceFile> BuildDomTools(IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles, ILogCollector logger, IDeserializer deserializer)
         {
             foreach (var dom in intelligenceFiles.Where(file =>
                 file.RelativePath.StartsWith(@"Dom\", StringComparison.OrdinalIgnoreCase) ||
@@ -130,7 +129,7 @@
             }
         }
 
-        private static IEnumerable<IAppPackageIntelligenceFile> BuildDataSourceTools(IReadOnlyCollection<IntelligenceSourceFile> intelligenceFiles, ILogCollector logger, IDeserializer deserializer)
+        private static IEnumerable<IAppPackageIntelligenceFile> BuildDataSourceTools(IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles, ILogCollector logger, IDeserializer deserializer)
         {
             foreach (var datasource in intelligenceFiles.Where(file =>
                 file.RelativePath.StartsWith(@"AdHoc\", StringComparison.OrdinalIgnoreCase) ||
@@ -156,7 +155,7 @@
             }
         }
 
-        private static IEnumerable<IAppPackageIntelligenceFile> BuildScriptTools(IReadOnlyCollection<IntelligenceSourceFile> intelligenceFiles, ILogCollector logger, IDeserializer deserializer)
+        private static IEnumerable<IAppPackageIntelligenceFile> BuildScriptTools(IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles, ILogCollector logger, IDeserializer deserializer)
         {
             foreach (var script in intelligenceFiles.Where(file =>
                 file.RelativePath.StartsWith(@"Scripts\", StringComparison.OrdinalIgnoreCase) ||
@@ -182,34 +181,9 @@
             }
         }
 
-        internal static IReadOnlyCollection<IntelligenceSourceFile> LoadIntelligenceFiles(PackageCreationData data)
+        private static IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> LoadIntelligenceFiles(PackageCreationData data)
         {
-            return LoadIntelligenceFiles(data.Project.ProjectDirectory);
-        }
-
-        internal static IReadOnlyCollection<IntelligenceSourceFile> LoadIntelligenceFiles(string projectDirectory)
-        {
-            var intelligenceFiles = new List<IntelligenceSourceFile>();
-
-            foreach (var file in FileSystem.Instance.Directory.GetFiles(projectDirectory, "*.md", SearchOption.AllDirectories))
-            {
-                // If it's an AboutThisFolder.md file, skip it
-                if (FileSystem.Instance.Path.GetFileName(file).Equals("AboutThisFolder.md", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                var relativePath = file.Replace(projectDirectory, "").TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-
-                intelligenceFiles.Add(new IntelligenceSourceFile
-                {
-                    FullPath = file,
-                    RelativePath = relativePath,
-                    Content = File.ReadAllText(file),
-                });
-            }
-
-            return intelligenceFiles;
+            return IntelligenceHelper.LoadIntelligenceFiles(data.Project.ProjectDirectory);
         }
 
         internal static TFrontmatter ParseFrontmatter<TFrontmatter>(IDeserializer deserializer, string content)
@@ -242,15 +216,6 @@
             }
 
             return frontmatter;
-        }
-
-        internal sealed class IntelligenceSourceFile
-        {
-            public string FullPath { get; set; }
-
-            public string RelativePath { get; set; }
-
-            public string Content { get; set; }
         }
     }
 }

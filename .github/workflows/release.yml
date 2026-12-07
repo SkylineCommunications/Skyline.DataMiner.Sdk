@@ -30,7 +30,7 @@ jobs:
     with:
       nuget-push-source: https://api.nuget.org/v3/index.json
       runs-on: windows-latest
-      solution-filter-name: Skyline.DataMiner.Sdk.sln
+      solution-filter-name: Skyline.DataMiner.Sdk.slnx
     secrets:
       NUGET_API_KEY: ${{ secrets.NUGETAPIKEY }}
 
@@ -65,7 +65,7 @@ jobs:
         env:
           VERSION: ${{ github.ref_name }}
         run: |
-          dotnet build "Skyline.DataMiner.Sdk.sln" `
+          dotnet build "Skyline.DataMiner.Sdk.slnx" `
             -p:Version="$env:VERSION" `
             -p:PackageVersion="$env:VERSION" `
             --configuration Release `

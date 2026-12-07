@@ -23,12 +23,12 @@ jobs:
 
       - name: Restore
         shell: pwsh
-        run: dotnet restore "Skyline.DataMiner.Sdk.sln"
+        run: dotnet restore "Skyline.DataMiner.Sdk.slnx"
 
       - name: Build
         shell: pwsh
-        run: dotnet build "Skyline.DataMiner.Sdk.sln" --no-restore
+        run: dotnet build "Skyline.DataMiner.Sdk.slnx" --no-restore
 
       - name: Unit tests
         shell: pwsh
-        run: dotnet test "Skyline.DataMiner.Sdk.sln" --no-build --filter "TestCategory!=IntegrationTest&TestCategory!=IntegrationTests"
+        run: dotnet test "Skyline.DataMiner.Sdk.slnx" --no-build --filter "TestCategory!=IntegrationTest&TestCategory!=IntegrationTests"
