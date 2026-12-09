@@ -20,6 +20,14 @@ namespace Skyline.DataMiner.Sdk.SubTasks
         internal const string VersionFileName = "version.json";
         private const string VersionFileContent = "{ \"version\": 1 }";
 
+        private static readonly HashSet<string> DisallowedAssetFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "web.config",
+            "Web.Debug.config",
+            "Web.Release.config",
+            ".htaccess",
+        };
+
         /// <summary>
         /// Builds the web application project and creates a zip file with its output folder and App.info.json file, using the same layout as an application export.
         /// </summary>
@@ -52,6 +60,11 @@ namespace Skyline.DataMiner.Sdk.SubTasks
                     return null;
                 }
 
+                if (!ValidateAssetFiles(outputDirectory, project.ProjectName, logger))
+                {
+                    return null;
+                }
+
                 string zipFilePath = FileSystem.Instance.Path.Combine(data.TemporaryDirectory, $"{project.ProjectName}_{manifest.Id}.zip");
                 CreateZip(outputDirectory, manifest.FilePath, manifest.Id, zipFilePath);
 
@@ -62,6 +75,26 @@ namespace Skyline.DataMiner.Sdk.SubTasks
                 logger.ReportError($"Unexpected exception during package creation for web application '{project.ProjectName}': {e}");
                 return null;
             }
+        }
+
+        internal static bool ValidateAssetFiles(string outputDirectory, string projectName, ISdkLogCollector logger)
+        {
+            string rootDirectory = outputDirectory.TrimEnd('\\', '/');
+
+            foreach (string file in FileSystem.Instance.Directory.GetFiles(rootDirectory, "*", SearchOption.AllDirectories))
+            {
+                string fileName = FileSystem.Instance.Path.GetFileName(file);
+                if (DisallowedAssetFileNames.Contains(fileName))
+                {
+                    string relativePath = file.Substring(rootDirectory.Length + 1).Replace('\\', '/');
+                    logger.ReportErrorForFile(
+                        $"Web application '{projectName}' contains disallowed asset file '{relativePath}'.",
+                        file);
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>
