@@ -60,7 +60,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks
                     return null;
                 }
 
-                if (!TryValidateAssetFiles(outputDirectory, project.ProjectName, logger))
+                if (!ValidateAssetFiles(outputDirectory, project.ProjectName, logger))
                 {
                     return null;
                 }
@@ -77,7 +77,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks
             }
         }
 
-        internal static bool TryValidateAssetFiles(string outputDirectory, string projectName, ISdkLogCollector logger)
+        internal static bool ValidateAssetFiles(string outputDirectory, string projectName, ISdkLogCollector logger)
         {
             string rootDirectory = outputDirectory.TrimEnd('\\', '/');
 

@@ -86,7 +86,7 @@ namespace SdkTests.SubTasks
         [DataRow("Web.Debug.config")]
         [DataRow("Web.Release.config")]
         [DataRow(".htaccess")]
-        public void WebApplicationStyle_TryValidateAssetFiles_DisallowedFile_ReturnsError(string fileName)
+        public void WebApplicationStyle_ValidateAssetFiles_DisallowedFile_ReturnsError(string fileName)
         {
             // Arrange
             string outputDirectory = FileSystem.Instance.Path.Combine(tempDirectory, "dist");
@@ -96,7 +96,7 @@ namespace SdkTests.SubTasks
             ISdkLogCollector logger = new TestLogCollector(false);
 
             // Act
-            bool result = WebApplicationStyle.TryValidateAssetFiles(outputDirectory, "MyWebApp", logger);
+            bool result = WebApplicationStyle.ValidateAssetFiles(outputDirectory, "MyWebApp", logger);
 
             // Assert
             result.Should().BeFalse();
@@ -110,14 +110,14 @@ namespace SdkTests.SubTasks
         [DataRow("logo.png")]
         [DataRow("data.json")]
         [DataRow("app-settings.json")]
-        public void WebApplicationStyle_TryValidateAssetFiles_AllowedFile_ReturnsSuccess(string fileName)
+        public void WebApplicationStyle_ValidateAssetFiles_AllowedFile_ReturnsSuccess(string fileName)
         {
             string outputDirectory = FileSystem.Instance.Path.Combine(tempDirectory, "dist");
             FileSystem.Instance.Directory.CreateDirectory(outputDirectory);
             FileSystem.Instance.File.WriteAllText(FileSystem.Instance.Path.Combine(outputDirectory, fileName), "{}");
             ISdkLogCollector logger = new TestLogCollector(false);
 
-            bool result = WebApplicationStyle.TryValidateAssetFiles(outputDirectory, "MyWebApp", logger);
+            bool result = WebApplicationStyle.ValidateAssetFiles(outputDirectory, "MyWebApp", logger);
 
             result.Should().BeTrue();
             logger.Logging.Should().NotContainMatch("ERROR:*");
