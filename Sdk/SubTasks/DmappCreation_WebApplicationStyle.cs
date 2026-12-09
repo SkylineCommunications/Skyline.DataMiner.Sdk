@@ -83,16 +83,10 @@ namespace Skyline.DataMiner.Sdk.SubTasks
 
             foreach (string file in FileSystem.Instance.Directory.GetFiles(rootDirectory, "*", SearchOption.AllDirectories))
             {
-                string relativePath = file.Substring(rootDirectory.Length + 1).Replace('\\', '/');
-
-                if (String.Equals(relativePath, WebApplicationManifest.FileName, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
                 string fileName = FileSystem.Instance.Path.GetFileName(file);
                 if (DisallowedAssetFileNames.Contains(fileName))
                 {
+                    string relativePath = file.Substring(rootDirectory.Length + 1).Replace('\\', '/');
                     logger.ReportErrorForFile(
                         $"Web application '{projectName}' contains disallowed asset file '{relativePath}'.",
                         file);
