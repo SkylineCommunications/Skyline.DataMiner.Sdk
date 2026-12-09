@@ -7,6 +7,7 @@ namespace SdkTests.SubTasks
     using Microsoft.Build.Evaluation;
 
     using Skyline.DataMiner.CICD.FileSystem;
+    using Skyline.DataMiner.Sdk;
     using Skyline.DataMiner.Sdk.SubTasks;
 
     [TestClass]
@@ -78,6 +79,48 @@ namespace SdkTests.SubTasks
 
             // Assert
             result.Should().Be(FileSystem.Instance.Path.GetFullPath(FileSystem.Instance.Path.Combine(tempDirectory, "bin", "Release", "netstandard2.0", "publish", "wwwroot")));
+        }
+
+        [TestMethod]
+        [DataRow("web.config")]
+        [DataRow("Web.Debug.config")]
+        [DataRow("Web.Release.config")]
+        [DataRow(".htaccess")]
+        public void WebApplicationStyle_TryValidateAssetFiles_DisallowedFile_ReturnsError(string fileName)
+        {
+            // Arrange
+            string outputDirectory = FileSystem.Instance.Path.Combine(tempDirectory, "dist");
+            FileSystem.Instance.Directory.CreateDirectory(outputDirectory);
+            string disallowedFilePath = FileSystem.Instance.Path.Combine(outputDirectory, fileName);
+            FileSystem.Instance.File.WriteAllText(disallowedFilePath, "disallowed");
+            ISdkLogCollector logger = new TestLogCollector(false);
+
+            // Act
+            bool result = WebApplicationStyle.TryValidateAssetFiles(outputDirectory, "MyWebApp", logger);
+
+            // Assert
+            result.Should().BeFalse();
+            logger.Logging.Should().ContainMatch($"ERROR: *disallowed asset file '{fileName}'*");
+        }
+
+        [TestMethod]
+        [DataRow("index.html")]
+        [DataRow("styles.css")]
+        [DataRow("app.js")]
+        [DataRow("logo.png")]
+        [DataRow("data.json")]
+        [DataRow("app-settings.json")]
+        public void WebApplicationStyle_TryValidateAssetFiles_AllowedFile_ReturnsSuccess(string fileName)
+        {
+            string outputDirectory = FileSystem.Instance.Path.Combine(tempDirectory, "dist");
+            FileSystem.Instance.Directory.CreateDirectory(outputDirectory);
+            FileSystem.Instance.File.WriteAllText(FileSystem.Instance.Path.Combine(outputDirectory, fileName), "{}");
+            ISdkLogCollector logger = new TestLogCollector(false);
+
+            bool result = WebApplicationStyle.TryValidateAssetFiles(outputDirectory, "MyWebApp", logger);
+
+            result.Should().BeTrue();
+            logger.Logging.Should().NotContainMatch("ERROR:*");
         }
 
         [TestMethod]
