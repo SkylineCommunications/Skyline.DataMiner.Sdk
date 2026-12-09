@@ -15,13 +15,12 @@
     using YamlDotNet.Serialization;
     using YamlDotNet.Serialization.NamingConventions;
 
-    using static Skyline.DataMiner.Sdk.Tasks.DmappCreation;
-
     using IntelligenceHelper = Skyline.DataMiner.Sdk.Intelligence.Helper;
+    using PackageCreationData = Skyline.DataMiner.Sdk.Tasks.DmappCreation.PackageCreationData;
 
     internal static class IntelligenceStyle
     {
-        public static Task<IReadOnlyCollection<IAppPackageIntelligenceFile>> TryBuildingIntelligence(PackageCreationData data, ILogCollector logger)
+        public static Task<IReadOnlyCollection<IAppPackageIntelligenceFile>> TryBuildingIntelligenceProject(PackageCreationData data, ILogCollector logger)
         {
             try
             {

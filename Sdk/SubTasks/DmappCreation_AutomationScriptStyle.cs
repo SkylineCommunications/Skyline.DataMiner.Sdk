@@ -17,9 +17,9 @@
     using Skyline.DataMiner.CICD.Parsers.Automation.Xml;
     using Skyline.DataMiner.Sdk.Helpers;
 
-    using static Tasks.DmappCreation;
+    using PackageCreationData = Skyline.DataMiner.Sdk.Tasks.DmappCreation.PackageCreationData;
 
-    internal static class AutomationScriptStyle
+    internal static partial class AutomationScriptStyle
     {
         public static async Task<AppPackageScript> TryCreatingInstallScript(PackageCreationData data, ILogCollector logger)
         {
@@ -27,7 +27,8 @@
 
             try
             {
-                BuildResultItems buildResultItems = await BuildScript(data, logger);
+                BuildScriptResult buildScriptResult = await BuildScript(data, logger);
+                BuildResultItems buildResultItems = buildScriptResult.BuildResultItems;
 
                 string filePath = ConvertToInstallScript(data, buildResultItems);
 
@@ -50,6 +51,12 @@
 
         public static async Task<IAppPackageAutomationScript> TryBuildingAutomationScript(PackageCreationData data, ILogCollector logger)
         {
+            AutomationScriptBuildResult buildResult = await TryBuildingAutomationScriptWithParsedScript(data, logger);
+            return buildResult?.AutomationScript;
+        }
+
+        internal static async Task<AutomationScriptBuildResult> TryBuildingAutomationScriptWithParsedScript(PackageCreationData data, ILogCollector logger)
+        {
             if (String.IsNullOrEmpty(data.DataMinerSolutionId))
             {
                 logger.ReportDebug("Try building automation script");
@@ -61,7 +68,8 @@
 
             try
             {
-                BuildResultItems buildResultItems = await BuildScript(data, logger);
+                BuildScriptResult buildScriptResult = await BuildScript(data, logger);
+                BuildResultItems buildResultItems = buildScriptResult.BuildResultItems;
 
                 var appPackageAutomationScriptBuilder = new AppPackageAutomationScript.AppPackageAutomationScriptBuilder(data.Project.ProjectName,
                     data.Version,
@@ -70,7 +78,9 @@
                 AddNuGetAssemblies(buildResultItems, appPackageAutomationScriptBuilder, logger);
                 AddDllAssemblies(buildResultItems, appPackageAutomationScriptBuilder, logger);
 
-                return appPackageAutomationScriptBuilder.Build();
+                return new AutomationScriptBuildResult(
+                    appPackageAutomationScriptBuilder.Build(),
+                    buildScriptResult.Script);
             }
             catch (Exception e)
             {
@@ -79,9 +89,9 @@
             }
         }
 
-        private static async Task<BuildResultItems> BuildScript(PackageCreationData data, ILogCollector logger)
+        private static async Task<BuildScriptResult> BuildScript(PackageCreationData data, ILogCollector logger)
         {
-            var script = Script.Load(FileSystem.Instance.Path.Combine(data.Project.ProjectDirectory, $"{data.Project.ProjectName}.xml"));
+            Script script = Script.Load(GetScriptXmlPath(data));
             var scriptProjects = new Dictionary<string, Project>
             {
                 // Will always be one
@@ -117,7 +127,14 @@
 
             BuildResultItems buildResultItems = await automationScriptBuilder.BuildAsync();
 
-            return buildResultItems;
+            return new BuildScriptResult(script, buildResultItems);
+        }
+
+        private static string GetScriptXmlPath(PackageCreationData data)
+        {
+            return FileSystem.Instance.Path.Combine(
+                data.Project.ProjectDirectory,
+                $"{data.Project.ProjectName}.xml");
         }
 
         private static string ConvertToInstallScript(PackageCreationData data, BuildResultItems buildResultItems)
@@ -192,5 +209,31 @@
             byte[] content = memoryStream.ToArray();
             return content;
         }
+
+        private sealed class BuildScriptResult
+        {
+            public BuildScriptResult(Script script, BuildResultItems buildResultItems)
+            {
+                Script = script;
+                BuildResultItems = buildResultItems;
+            }
+
+            public Script Script { get; }
+
+            public BuildResultItems BuildResultItems { get; }
+        }
+    }
+
+    internal sealed class AutomationScriptBuildResult
+    {
+        public AutomationScriptBuildResult(IAppPackageAutomationScript automationScript, Script script)
+        {
+            AutomationScript = automationScript;
+            Script = script;
+        }
+
+        public IAppPackageAutomationScript AutomationScript { get; }
+
+        public Script Script { get; }
     }
 }
