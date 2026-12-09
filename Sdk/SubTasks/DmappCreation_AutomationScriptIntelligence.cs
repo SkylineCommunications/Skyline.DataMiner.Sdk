@@ -24,11 +24,12 @@ namespace Skyline.DataMiner.Sdk.SubTasks
         private static readonly IReadOnlyCollection<IAppPackageIntelligenceFile> EmptyIntelligenceBuildResult =
             new ReadOnlyCollection<IAppPackageIntelligenceFile>(new List<IAppPackageIntelligenceFile>());
 
-        internal static IReadOnlyCollection<IAppPackageIntelligenceFile> TryBuildingAutomationScriptIntelligence(PackageCreationData data, ILogCollector logger)
+        internal static bool ValidateAutomationScriptIntelligence(PackageCreationData data, ILogCollector logger)
         {
-            if (FindIntelligenceDirectory(data.Project.ProjectDirectory) == null)
+            string intelligenceDirectory = FindIntelligenceDirectory(data.Project.ProjectDirectory);
+            if (intelligenceDirectory == null)
             {
-                return EmptyIntelligenceBuildResult;
+                return true;
             }
 
             Script script;
@@ -39,16 +40,17 @@ namespace Skyline.DataMiner.Sdk.SubTasks
             catch (Exception ex)
             {
                 logger.ReportError($"Unable to load the Automation Script XML for '{data.Project.ProjectName}' while validating script tools: {ex.Message}");
-                return EmptyIntelligenceBuildResult;
+                return false;
             }
 
-            return TryBuildingAutomationScriptIntelligence(data, script, logger);
+            return ValidateScriptTools(
+                intelligenceDirectory,
+                GetScriptXmlPath(data),
+                script,
+                logger);
         }
 
-        internal static IReadOnlyCollection<IAppPackageIntelligenceFile> TryBuildingAutomationScriptIntelligence(
-            PackageCreationData data,
-            Script script,
-            ILogCollector logger)
+        internal static IReadOnlyCollection<IAppPackageIntelligenceFile> BuildAutomationScriptIntelligence(PackageCreationData data)
         {
             string intelligenceDirectory = FindIntelligenceDirectory(data.Project.ProjectDirectory);
             if (intelligenceDirectory == null)
@@ -56,14 +58,23 @@ namespace Skyline.DataMiner.Sdk.SubTasks
                 return EmptyIntelligenceBuildResult;
             }
 
-            return BuildScriptTools(
-                intelligenceDirectory,
-                GetScriptXmlPath(data),
-                script,
-                logger);
+            var yamlDeserializer = new DeserializerBuilder()
+                .WithNamingConvention(CamelCaseNamingConvention.Instance)
+                .IgnoreUnmatchedProperties()
+                .Build();
+
+            var buildResult = new List<IAppPackageIntelligenceFile>();
+            foreach (IntelligenceHelper.IntelligenceSourceFile sourceFile in IntelligenceHelper.LoadIntelligenceFiles(intelligenceDirectory))
+            {
+                ScriptToolFrontmatter frontmatter =
+                    IntelligenceStyle.ParseFrontmatter<ScriptToolFrontmatter>(yamlDeserializer, sourceFile.Content);
+                buildResult.Add(new AppPackageIntelligenceFile(frontmatter.Name, sourceFile.Content, IntelligenceFileType.ScriptTool));
+            }
+
+            return new ReadOnlyCollection<IAppPackageIntelligenceFile>(buildResult);
         }
 
-        private static IReadOnlyCollection<IAppPackageIntelligenceFile> BuildScriptTools(
+        private static bool ValidateScriptTools(
             string intelligenceDirectory,
             string scriptXmlPath,
             Script script,
@@ -71,7 +82,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks
         {
             if (!ScriptToolValidator.ValidateScript(script, scriptXmlPath, logger))
             {
-                return EmptyIntelligenceBuildResult;
+                return false;
             }
 
             var schemaService = new ContextArtifactSchemaService();
@@ -79,7 +90,6 @@ namespace Skyline.DataMiner.Sdk.SubTasks
                 .WithNamingConvention(CamelCaseNamingConvention.Instance)
                 .IgnoreUnmatchedProperties()
                 .Build();
-            var buildResult = new List<IAppPackageIntelligenceFile>();
             bool isValid = true;
 
             foreach (IntelligenceHelper.IntelligenceSourceFile sourceFile in IntelligenceHelper.LoadIntelligenceFiles(intelligenceDirectory))
@@ -94,15 +104,10 @@ namespace Skyline.DataMiner.Sdk.SubTasks
                     out ScriptToolFrontmatter frontmatter))
                 {
                     isValid = false;
-                    continue;
                 }
-
-                buildResult.Add(new AppPackageIntelligenceFile(frontmatter.Name, sourceFile.Content, IntelligenceFileType.ScriptTool));
             }
 
-            return isValid
-                ? new ReadOnlyCollection<IAppPackageIntelligenceFile>(buildResult)
-                : EmptyIntelligenceBuildResult;
+            return isValid;
         }
 
         private static string FindIntelligenceDirectory(string projectDirectory)

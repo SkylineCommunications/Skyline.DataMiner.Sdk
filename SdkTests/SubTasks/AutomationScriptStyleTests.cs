@@ -48,6 +48,9 @@ namespace SdkTests.SubTasks
                     warnings.Add(e.Message ?? String.Empty);
                     warningEvents.Add(e);
                 });
+            buildEngine
+                .Setup(engine => engine.GetGlobalProperties())
+                .Returns(new Dictionary<string, string> { { "Configuration", "Debug" } });
             ProjectCollection.GlobalProjectCollection.UnloadAllProjects();
         }
 
@@ -141,6 +144,35 @@ namespace SdkTests.SubTasks
                     error => error.Contains("unknown script parameter 'unknown-argument'"),
                     "Actual errors: {0}",
                     String.Join(" | ", errors));
+                errorEvents.Should().ContainSingle().Which.LineNumber.Should().Be(6);
+            }
+            finally
+            {
+                Directory.Delete(projectDirectory, recursive: true);
+            }
+        }
+
+        [TestMethod]
+        public void AutomationScriptValidation_ReportsInvalidScriptTools()
+        {
+            string projectDirectory = CreateProjectDirectory();
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(projectDirectory, "Intelligence"));
+                File.WriteAllText(
+                    Path.Combine(projectDirectory, "Intelligence", "tool.md"),
+                    CreateScriptTool("invalid-argument-tool", "My Script", "unknown-argument", "valid-argument"));
+
+                var task = new AutomationScriptValidation
+                {
+                    ProjectFile = Path.Combine(projectDirectory, "My Script.csproj"),
+                    BuildEngine = buildEngine.Object,
+                };
+
+                bool result = task.Execute();
+
+                result.Should().BeFalse();
+                errors.Should().ContainSingle(error => error.Contains("unknown script parameter 'unknown-argument'"));
                 errorEvents.Should().ContainSingle().Which.LineNumber.Should().Be(6);
             }
             finally
@@ -283,7 +315,12 @@ namespace SdkTests.SubTasks
                 Project = project,
             };
 
-            return AutomationScriptStyle.TryBuildingAutomationScriptIntelligence(data, logCollector);
+            if (!AutomationScriptStyle.ValidateAutomationScriptIntelligence(data, logCollector))
+            {
+                return Array.Empty<Skyline.AppInstaller.Interfaces.IAppPackageIntelligenceFile>();
+            }
+
+            return AutomationScriptStyle.BuildAutomationScriptIntelligence(data);
         }
 
         private static string CreateProjectDirectory(string? interactivity = null)

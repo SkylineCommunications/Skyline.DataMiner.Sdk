@@ -499,7 +499,6 @@ namespace Skyline.DataMiner.Sdk.Tasks
                             Logger.ReportStatus($"{collectTestsFile} [Progress] {rec.Activity} ({rec.PercentComplete}%)");
                         };
 
-
                         ps.Invoke();
                         Log.LogMessage(MessageImportance.High, $"Finished {collectTestsFile}...");
 
@@ -621,7 +620,6 @@ namespace Skyline.DataMiner.Sdk.Tasks
                     newPreparedData = PrepareDataForProject(includedProject, preparedData);
                 }
 
-
                 AddProjectToPackage(newPreparedData, appPackageBuilder);
             }
         }
@@ -641,7 +639,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
 
                         appPackageBuilder.WithAutomationScript(automationScriptBuildResult.AutomationScript);
 
-                        foreach (var intelligenceFile in AutomationScriptStyle.TryBuildingAutomationScriptIntelligence(preparedData, automationScriptBuildResult.Script, Logger))
+                        foreach (var intelligenceFile in AutomationScriptStyle.BuildAutomationScriptIntelligence(preparedData))
                         {
                             appPackageBuilder.WithIntelligenceFile(intelligenceFile);
                         }
