@@ -141,7 +141,7 @@ namespace SdkTests.SubTasks
 
                 result.Should().BeEmpty();
                 errors.Should().ContainSingle(
-                    error => error.Contains("unknown script parameter 'unknown-argument'"),
+                    error => error.Contains("contains input argument 'unknown-argument'"),
                     "Actual errors: {0}",
                     String.Join(" | ", errors));
                 errorEvents.Should().ContainSingle().Which.LineNumber.Should().Be(6);
@@ -172,7 +172,10 @@ namespace SdkTests.SubTasks
                 bool result = task.Execute();
 
                 result.Should().BeFalse();
-                errors.Should().ContainSingle(error => error.Contains("unknown script parameter 'unknown-argument'"));
+                errors.Should().ContainSingle(
+                    error => error.Contains("contains input argument 'unknown-argument', but no Automation Script parameter has this description"),
+                    "Actual errors: {0}",
+                    String.Join(" | ", errors));
                 errorEvents.Should().ContainSingle().Which.LineNumber.Should().Be(6);
             }
             finally
@@ -196,7 +199,7 @@ namespace SdkTests.SubTasks
 
                 result.Should().BeEmpty();
                 errors.Should().ContainSingle(
-                    error => error.Contains("missing script parameter 'valid-argument'"),
+                    error => error.Contains("does not provide an input argument matching Automation Script parameter description 'valid-argument'"),
                     "Actual errors: {0}",
                     String.Join(" | ", errors));
                 errorEvents.Should().ContainSingle().Which.LineNumber.Should().Be(5);

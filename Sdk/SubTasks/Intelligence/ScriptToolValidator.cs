@@ -75,7 +75,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks.Intelligence
                 string field = String.IsNullOrWhiteSpace(error.Field) ? String.Empty : $" Field: '{error.Field}'.";
                 ReportError(
                     logger,
-                    $"Script tool file '{sourceFile.RelativePath}' is invalid: {error.Message}{field}",
+                    $"Script tool is invalid: {error.Message}{field}",
                     sourceFile.FullPath,
                     FindFrontmatterLineNumber(sourceFile.Content, error.Field));
                 isValid = false;
@@ -94,7 +94,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks.Intelligence
             {
                 ReportError(
                     logger,
-                    $"Error parsing script tool file '{sourceFile.RelativePath}': {ex.Message}.",
+                    $"Error parsing script tool: {ex.Message}.",
                     sourceFile.FullPath,
                     FindFrontmatterLineNumber(sourceFile.Content, null));
                 return false;
@@ -114,7 +114,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks.Intelligence
             {
                 ReportError(
                     logger,
-                    $"Script tool file '{sourceFile.RelativePath}' references script '{frontmatter.ScriptName}', but it belongs to '{script.Name}'.",
+                    $"Script tool references script '{frontmatter.ScriptName}', but it belongs to '{script.Name}'.",
                     sourceFile.FullPath,
                     FindFrontmatterLineNumber(sourceFile.Content, "scriptName"));
                 isValid = false;
@@ -127,7 +127,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks.Intelligence
             {
                 ReportWarning(
                     logger,
-                    $"Script tool file '{sourceFile.RelativePath}' contains duplicate input argument '{duplicateInputArgument.Key}' for '{script.Name}'.",
+                    $"Script tool contains duplicate input argument '{duplicateInputArgument.Key}'.",
                     sourceFile.FullPath,
                     FindFrontmatterLineNumber(sourceFile.Content, "name", duplicateInputArgument.Key, 2, true));
             }
@@ -148,7 +148,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks.Intelligence
                 {
                     ReportError(
                         logger,
-                        $"Script tool file '{sourceFile.RelativePath}' references unknown script parameter '{inputArgumentName}' for '{script.Name}'.",
+                        $"Script tool contains input argument '{inputArgumentName}', but no Automation Script parameter has this description.",
                         sourceFile.FullPath,
                         FindFrontmatterLineNumber(sourceFile.Content, "name", inputArgumentName, 1, true));
                     isValid = false;
@@ -161,7 +161,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks.Intelligence
                 {
                     ReportError(
                         logger,
-                        $"Script tool file '{sourceFile.RelativePath}' is missing script parameter '{scriptParameterDescription}' for '{script.Name}'.",
+                        $"Script tool does not provide an input argument matching Automation Script parameter description '{scriptParameterDescription}'.",
                         sourceFile.FullPath,
                         FindFrontmatterLineNumber(sourceFile.Content, "inputArguments"));
                     isValid = false;
