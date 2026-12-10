@@ -26,6 +26,6 @@
     <PackageVersion Include="Skyline.DataMiner.Core.AppPackageCreator" Version="4.5.1" />
     <PackageVersion Include="Skyline.DataMiner.Core.ArtifactDownloader" Version="4.5.1" />
     <PackageVersion Include="Skyline.DataMiner.Intelligence.Schema" Version="4.3.16" />
-    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
   </ItemGroup>
 </Project>
