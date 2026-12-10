@@ -13,9 +13,6 @@ namespace Skyline.DataMiner.Sdk.SubTasks
     using Skyline.DataMiner.Intelligence.Schema;
     using Skyline.DataMiner.Sdk.SubTasks.Intelligence;
 
-    using YamlDotNet.Serialization;
-    using YamlDotNet.Serialization.NamingConventions;
-
     using IntelligenceHelper = Skyline.DataMiner.Sdk.Intelligence.Helper;
     using PackageCreationData = Skyline.DataMiner.Sdk.Tasks.DmappCreation.PackageCreationData;
 
@@ -58,16 +55,11 @@ namespace Skyline.DataMiner.Sdk.SubTasks
                 return EmptyIntelligenceBuildResult;
             }
 
-            var yamlDeserializer = new DeserializerBuilder()
-                .WithNamingConvention(CamelCaseNamingConvention.Instance)
-                .IgnoreUnmatchedProperties()
-                .Build();
-
             var buildResult = new List<IAppPackageIntelligenceFile>();
             foreach (IntelligenceHelper.IntelligenceSourceFile sourceFile in IntelligenceHelper.LoadIntelligenceFiles(intelligenceDirectory))
             {
                 ScriptToolFrontmatter frontmatter =
-                    IntelligenceStyle.ParseFrontmatter<ScriptToolFrontmatter>(yamlDeserializer, sourceFile.Content);
+                    FrontmatterParser.Parse<ScriptToolFrontmatter>(sourceFile.Content);
                 buildResult.Add(new AppPackageIntelligenceFile(frontmatter.Name, sourceFile.Content, IntelligenceFileType.ScriptTool));
             }
 
@@ -86,10 +78,6 @@ namespace Skyline.DataMiner.Sdk.SubTasks
             }
 
             var schemaService = new ContextArtifactSchemaService();
-            var yamlDeserializer = new DeserializerBuilder()
-                .WithNamingConvention(CamelCaseNamingConvention.Instance)
-                .IgnoreUnmatchedProperties()
-                .Build();
             bool isValid = true;
 
             foreach (IntelligenceHelper.IntelligenceSourceFile sourceFile in IntelligenceHelper.LoadIntelligenceFiles(intelligenceDirectory))
@@ -99,7 +87,6 @@ namespace Skyline.DataMiner.Sdk.SubTasks
                     script,
                     scriptXmlPath,
                     schemaService,
-                    yamlDeserializer,
                     logger,
                     out ScriptToolFrontmatter frontmatter))
                 {

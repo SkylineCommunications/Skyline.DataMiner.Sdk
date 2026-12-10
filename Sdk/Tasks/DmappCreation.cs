@@ -34,6 +34,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
     using Skyline.DataMiner.Sdk.Helpers;
     using Skyline.DataMiner.Sdk.Shell;
     using Skyline.DataMiner.Sdk.SubTasks;
+    using Skyline.DataMiner.Sdk.SubTasks.Intelligence;
 
     using AppPackage = Skyline.AppInstaller.AppPackage;
     using Task = Microsoft.Build.Utilities.Task;
@@ -170,6 +171,11 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 string destinationFilePath = FileSystem.Instance.Path.Combine(outputDirectory, $"{PackageId}.{PackageVersion}.dmapp");
 
                 IAppPackage package = appPackageBuilder.Build();
+                if (!IntelligenceNameValidator.Validate(package.IntelligenceFiles, Logger))
+                {
+                    return false;
+                }
+
                 string about;
                 if (dataMinerProjectType == DataMinerProjectType.TestPackage)
                 {

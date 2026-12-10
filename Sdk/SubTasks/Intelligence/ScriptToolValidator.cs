@@ -62,7 +62,6 @@ namespace Skyline.DataMiner.Sdk.SubTasks.Intelligence
             Script script,
             string scriptXmlPath,
             ContextArtifactSchemaService schemaService,
-            IDeserializer yamlDeserializer,
             ILogCollector logger,
             out ScriptToolFrontmatter frontmatter)
         {
@@ -88,7 +87,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks.Intelligence
 
             try
             {
-                frontmatter = IntelligenceStyle.ParseFrontmatter<ScriptToolFrontmatter>(yamlDeserializer, sourceFile.Content);
+                frontmatter = FrontmatterParser.Parse<ScriptToolFrontmatter>(sourceFile.Content);
             }
             catch (FrontmatterParseException ex)
             {

@@ -34,12 +34,7 @@ Return only valid JSON with this shape:
 ```
 """;
 
-            var deserializer = new YamlDotNet.Serialization.DeserializerBuilder()
-                .WithNamingConvention(YamlDotNet.Serialization.NamingConventions.CamelCaseNamingConvention.Instance)
-                .IgnoreUnmatchedProperties()
-                .Build();
-
-            var frontmatter = IntelligenceStyle.ParseFrontmatter<AgentFrontmatter>(deserializer, content);
+            var frontmatter = FrontmatterParser.Parse<AgentFrontmatter>(content);
 
             Assert.AreEqual(Guid.Parse("0c8f8c41-0081-4405-be7f-e7424cb9024c"), frontmatter.Id);
             Assert.AreEqual("User Frustration Judge", frontmatter.Name);
