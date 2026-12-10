@@ -1,7 +1,7 @@
 ﻿namespace SdkTests.Frontmatter
 {
     using Skyline.DataMiner.Sdk.SubTasks;
-    using Skyline.DataMiner.Sdk.SubTasks.Intelligence;
+    using Skyline.DataMiner.Sdk.Intelligence;
 
     [TestClass]
     public class FrontmatterTests

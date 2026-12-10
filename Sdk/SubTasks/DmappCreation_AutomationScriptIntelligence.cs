@@ -11,6 +11,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks
     using Skyline.DataMiner.CICD.Loggers;
     using Skyline.DataMiner.CICD.Parsers.Automation.Xml;
     using Skyline.DataMiner.Intelligence.Schema;
+    using Skyline.DataMiner.Sdk.Intelligence;
     using Skyline.DataMiner.Sdk.SubTasks.Intelligence;
 
     using IntelligenceHelper = Skyline.DataMiner.Sdk.Intelligence.Helper;

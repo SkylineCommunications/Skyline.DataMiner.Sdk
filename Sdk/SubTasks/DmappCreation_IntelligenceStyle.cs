@@ -10,7 +10,7 @@
     using Skyline.AppInstaller.Interfaces;
     using Skyline.DataMiner.CICD.Loggers;
     using Skyline.DataMiner.Sdk.Helpers;
-    using Skyline.DataMiner.Sdk.SubTasks.Intelligence;
+    using Skyline.DataMiner.Sdk.Intelligence;
 
     using IntelligenceHelper = Skyline.DataMiner.Sdk.Intelligence.Helper;
     using PackageCreationData = Skyline.DataMiner.Sdk.Tasks.DmappCreation.PackageCreationData;

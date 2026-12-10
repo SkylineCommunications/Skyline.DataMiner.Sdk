@@ -10,6 +10,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks.Intelligence
     using Skyline.DataMiner.CICD.Parsers.Automation.Xml;
     using Skyline.DataMiner.Intelligence.Schema;
     using Skyline.DataMiner.Sdk;
+    using Skyline.DataMiner.Sdk.Intelligence;
 
     using YamlDotNet.Serialization;
 

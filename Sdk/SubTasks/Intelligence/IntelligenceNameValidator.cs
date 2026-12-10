@@ -6,6 +6,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks.Intelligence
     using Skyline.AppInstaller;
     using Skyline.AppInstaller.Interfaces;
     using Skyline.DataMiner.CICD.Loggers;
+    using Skyline.DataMiner.Sdk.Intelligence;
 
     internal static class IntelligenceNameValidator
     {
