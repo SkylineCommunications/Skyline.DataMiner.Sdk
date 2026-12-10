@@ -49,7 +49,7 @@
                 file.RelativePath.StartsWith(@"Agents\", StringComparison.OrdinalIgnoreCase) ||
                 file.RelativePath.StartsWith(@"Agents/", StringComparison.OrdinalIgnoreCase)))
             {
-                var frontmatter = new AgentFrontmatter();
+                AgentFrontmatter frontmatter;
                 try
                 {
                     frontmatter = FrontmatterParser.Parse<AgentFrontmatter>(agent.Content);
@@ -74,7 +74,7 @@
                 file.RelativePath.StartsWith(@"Skills\", StringComparison.OrdinalIgnoreCase) ||
                 file.RelativePath.StartsWith(@"Skills/", StringComparison.OrdinalIgnoreCase)))
             {
-                var frontmatter = new Frontmatter();
+                Frontmatter frontmatter;
 
                 try
                 {
@@ -100,7 +100,7 @@
                 file.RelativePath.StartsWith(@"Dom\", StringComparison.OrdinalIgnoreCase) ||
                 file.RelativePath.StartsWith(@"Dom/", StringComparison.OrdinalIgnoreCase)))
             {
-                var frontmatter = new Frontmatter();
+                Frontmatter frontmatter;
 
                 try
                 {
@@ -126,7 +126,7 @@
                 file.RelativePath.StartsWith(@"AdHoc\", StringComparison.OrdinalIgnoreCase) ||
                 file.RelativePath.StartsWith(@"AdHoc/", StringComparison.OrdinalIgnoreCase)))
             {
-                var frontmatter = new Frontmatter();
+                Frontmatter frontmatter;
 
                 try
                 {
@@ -152,7 +152,7 @@
                 file.RelativePath.StartsWith(@"Scripts\", StringComparison.OrdinalIgnoreCase) ||
                 file.RelativePath.StartsWith(@"Scripts/", StringComparison.OrdinalIgnoreCase)))
             {
-                var frontmatter = new Frontmatter();
+                Frontmatter frontmatter;
 
                 try
                 {

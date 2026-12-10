@@ -115,9 +115,7 @@
                 automationScriptBuilder = new AutomationScriptBuilder(data.DataMinerSolutionId, script, scriptProjects, data.SolutionProjects, allScripts, logger, data.Project.ProjectDirectory);
             }
 
-            BuildResultItems buildResultItems = await automationScriptBuilder.BuildAsync();
-
-            return buildResultItems;
+            return await automationScriptBuilder.BuildAsync();
         }
 
         private static string GetScriptXmlPath(PackageCreationData data)
