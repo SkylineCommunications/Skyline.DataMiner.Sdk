@@ -636,14 +636,14 @@ namespace Skyline.DataMiner.Sdk.Tasks
             {
                 case DataMinerProjectType.AutomationScript:
                     {
-                        var automationScriptBuildResult = AutomationScriptStyle.TryBuildingAutomationScriptWithParsedScript(preparedData, Logger).WaitAndUnwrapException();
+                        var automationScript = AutomationScriptStyle.TryBuildingAutomationScript(preparedData, Logger).WaitAndUnwrapException();
 
-                        if (automationScriptBuildResult == null)
+                        if (automationScript == null)
                         {
                             return;
                         }
 
-                        appPackageBuilder.WithAutomationScript(automationScriptBuildResult.AutomationScript);
+                        appPackageBuilder.WithAutomationScript(automationScript);
 
                         foreach (var intelligenceFile in AutomationScriptStyle.BuildAutomationScriptIntelligence(preparedData))
                         {

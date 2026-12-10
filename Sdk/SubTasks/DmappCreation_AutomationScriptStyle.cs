@@ -27,8 +27,7 @@
 
             try
             {
-                BuildScriptResult buildScriptResult = await BuildScript(data, logger);
-                BuildResultItems buildResultItems = buildScriptResult.BuildResultItems;
+                BuildResultItems buildResultItems = await BuildScript(data, logger);
 
                 string filePath = ConvertToInstallScript(data, buildResultItems);
 
@@ -51,12 +50,6 @@
 
         public static async Task<IAppPackageAutomationScript> TryBuildingAutomationScript(PackageCreationData data, ILogCollector logger)
         {
-            AutomationScriptBuildResult buildResult = await TryBuildingAutomationScriptWithParsedScript(data, logger);
-            return buildResult?.AutomationScript;
-        }
-
-        internal static async Task<AutomationScriptBuildResult> TryBuildingAutomationScriptWithParsedScript(PackageCreationData data, ILogCollector logger)
-        {
             if (String.IsNullOrEmpty(data.DataMinerSolutionId))
             {
                 logger.ReportDebug("Try building automation script");
@@ -68,8 +61,7 @@
 
             try
             {
-                BuildScriptResult buildScriptResult = await BuildScript(data, logger);
-                BuildResultItems buildResultItems = buildScriptResult.BuildResultItems;
+                BuildResultItems buildResultItems = await BuildScript(data, logger);
 
                 var appPackageAutomationScriptBuilder = new AppPackageAutomationScript.AppPackageAutomationScriptBuilder(data.Project.ProjectName,
                     data.Version,
@@ -78,9 +70,7 @@
                 AddNuGetAssemblies(buildResultItems, appPackageAutomationScriptBuilder, logger);
                 AddDllAssemblies(buildResultItems, appPackageAutomationScriptBuilder, logger);
 
-                return new AutomationScriptBuildResult(
-                    appPackageAutomationScriptBuilder.Build(),
-                    buildScriptResult.Script);
+                return appPackageAutomationScriptBuilder.Build();
             }
             catch (Exception e)
             {
@@ -89,7 +79,7 @@
             }
         }
 
-        private static async Task<BuildScriptResult> BuildScript(PackageCreationData data, ILogCollector logger)
+        private static async Task<BuildResultItems> BuildScript(PackageCreationData data, ILogCollector logger)
         {
             Script script = Script.Load(GetScriptXmlPath(data));
             var scriptProjects = new Dictionary<string, Project>
@@ -127,7 +117,7 @@
 
             BuildResultItems buildResultItems = await automationScriptBuilder.BuildAsync();
 
-            return new BuildScriptResult(script, buildResultItems);
+            return buildResultItems;
         }
 
         private static string GetScriptXmlPath(PackageCreationData data)
@@ -210,30 +200,5 @@
             return content;
         }
 
-        private sealed class BuildScriptResult
-        {
-            public BuildScriptResult(Script script, BuildResultItems buildResultItems)
-            {
-                Script = script;
-                BuildResultItems = buildResultItems;
-            }
-
-            public Script Script { get; }
-
-            public BuildResultItems BuildResultItems { get; }
-        }
-    }
-
-    internal sealed class AutomationScriptBuildResult
-    {
-        public AutomationScriptBuildResult(IAppPackageAutomationScript automationScript, Script script)
-        {
-            AutomationScript = automationScript;
-            Script = script;
-        }
-
-        public IAppPackageAutomationScript AutomationScript { get; }
-
-        public Script Script { get; }
     }
 }
