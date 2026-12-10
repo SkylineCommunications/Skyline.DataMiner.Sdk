@@ -30,6 +30,13 @@ namespace Skyline.DataMiner.Sdk.SubTasks
                 return true;
             }
 
+            IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles =
+                IntelligenceHelper.LoadIntelligenceFiles(intelligenceDirectory);
+            if (intelligenceFiles.Count == 0)
+            {
+                return true;
+            }
+
             Script script;
             try
             {
@@ -42,7 +49,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks
             }
 
             return ValidateScriptTools(
-                intelligenceDirectory,
+                intelligenceFiles,
                 GetScriptXmlPath(data),
                 script,
                 logger);
@@ -68,7 +75,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks
         }
 
         private static bool ValidateScriptTools(
-            string intelligenceDirectory,
+            IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles,
             string scriptXmlPath,
             Script script,
             ILogCollector logger)
@@ -81,7 +88,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks
             var schemaService = new ContextArtifactSchemaService();
             bool isValid = true;
 
-            foreach (IntelligenceHelper.IntelligenceSourceFile sourceFile in IntelligenceHelper.LoadIntelligenceFiles(intelligenceDirectory))
+            foreach (IntelligenceHelper.IntelligenceSourceFile sourceFile in intelligenceFiles)
             {
                 if (!ScriptToolValidator.TryValidate(
                     sourceFile,

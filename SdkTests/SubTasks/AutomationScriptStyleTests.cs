@@ -105,6 +105,29 @@ namespace SdkTests.SubTasks
         }
 
         [TestMethod]
+        public void TryBuildingAutomationScriptIntelligence_OnlyContainsAboutThisFolder_DoesNotRequireScriptValidation()
+        {
+            string projectDirectory = CreateProjectDirectory();
+            try
+            {
+                string intelligenceDirectory = Path.Combine(projectDirectory, "Intelligence");
+                Directory.CreateDirectory(intelligenceDirectory);
+                File.WriteAllText(
+                    Path.Combine(intelligenceDirectory, "AboutThisFolder.md"),
+                    "# Intelligence");
+
+                var result = BuildAutomationScriptIntelligence(projectDirectory);
+
+                result.Should().BeEmpty();
+                errors.Should().BeEmpty();
+            }
+            finally
+            {
+                Directory.Delete(projectDirectory, recursive: true);
+            }
+        }
+
+        [TestMethod]
         public void TryBuildingAutomationScriptIntelligence_MismatchedScriptName_ReturnsNoToolsAndLogsError()
         {
             string projectDirectory = CreateProjectDirectory();
