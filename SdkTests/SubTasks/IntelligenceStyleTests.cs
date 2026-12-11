@@ -119,7 +119,7 @@ namespace SdkTests.SubTasks
 
         private static string CreateProjectDirectory()
         {
-            string projectDirectory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+            string projectDirectory = Path.Combine(TestHelper.GetTestFilesDirectory(), Path.GetRandomFileName());
             CopyDirectory(
                 Path.Combine(TestHelper.GetTestFilesDirectory(), "Package 3", "MyPackage"),
                 projectDirectory);

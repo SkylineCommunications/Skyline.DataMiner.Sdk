@@ -351,7 +351,7 @@ namespace SdkTests.SubTasks
 
         private static string CreateProjectDirectory(string? interactivity = null)
         {
-            string projectDirectory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+            string projectDirectory = Path.Combine(TestHelper.GetTestFilesDirectory(), Path.GetRandomFileName());
             Directory.CreateDirectory(projectDirectory);
 
             string sourceDirectory = Path.Combine(TestHelper.GetTestFilesDirectory(), "Package 3", "My Script");
