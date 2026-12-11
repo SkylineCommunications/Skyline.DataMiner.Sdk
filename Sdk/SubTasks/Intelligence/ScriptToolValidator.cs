@@ -58,15 +58,13 @@ namespace Skyline.DataMiner.Sdk.SubTasks.Intelligence
             return isValid;
         }
 
-        internal static bool TryValidate(
+        internal static bool Validate(
             IntelligenceSourceFile sourceFile,
             Script script,
             string scriptXmlPath,
             ContextArtifactSchemaService schemaService,
-            ILogCollector logger,
-            out ScriptToolFrontmatter frontmatter)
+            ILogCollector logger)
         {
-            frontmatter = null;
             bool isValid = true;
             var validationResult = schemaService.Validate(sourceFile.Content, ContextArtifactType.ScriptTool);
 
@@ -86,6 +84,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks.Intelligence
                 return false;
             }
 
+            ScriptToolFrontmatter frontmatter;
             try
             {
                 frontmatter = FrontmatterParser.Parse<ScriptToolFrontmatter>(sourceFile.Content);
@@ -210,68 +209,57 @@ namespace Skyline.DataMiner.Sdk.SubTasks.Intelligence
                 occurrence = fieldOccurrence + 1;
             }
 
-            string[] lines = content.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.None);
-            bool inFrontmatter = false;
-            int valueOccurrence = 0;
-            int matchingFieldOccurrence = 0;
-
-            for (int i = 0; i < lines.Length; i++)
+            int matchCount = 0;
+            foreach (var (lineNumber, trimmedLine) in GetFrontmatterLines(content))
             {
-                string trimmedLine = lines[i].Trim();
-                if (!inFrontmatter)
-                {
-                    if (trimmedLine == "---")
-                    {
-                        inFrontmatter = true;
-                    }
-
-                    continue;
-                }
-
-                if (trimmedLine == "---")
-                {
-                    break;
-                }
-
                 if (String.IsNullOrEmpty(fieldName))
                 {
-                    return i + 1;
+                    return lineNumber;
                 }
 
-                string fieldPrefix = $"{fieldName}:";
-                bool isFieldLine = listItem
-                    ? trimmedLine.StartsWith($"- {fieldPrefix}", StringComparison.Ordinal)
-                    : trimmedLine.StartsWith(fieldPrefix, StringComparison.Ordinal);
-                if (!isFieldLine)
+                if (IsMatchingFrontmatterLine(trimmedLine, fieldName, value, listItem) && ++matchCount == occurrence)
                 {
-                    continue;
-                }
-
-                if (value == null)
-                {
-                    matchingFieldOccurrence++;
-                    if (matchingFieldOccurrence == occurrence)
-                    {
-                        return i + 1;
-                    }
-
-                    continue;
-                }
-
-                string actualValue = trimmedLine.Substring(trimmedLine.IndexOf(fieldPrefix, StringComparison.Ordinal) + fieldPrefix.Length).Trim();
-                if (!String.Equals(actualValue, value, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                valueOccurrence++;
-                if (valueOccurrence == occurrence)
-                {
-                    return i + 1;
+                    return lineNumber;
                 }
             }
 
             return 1;
+        }
+
+        private static IEnumerable<(int LineNumber, string TrimmedLine)> GetFrontmatterLines(string content)
+        {
+            string[] lines = content.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.None);
+            bool inFrontmatter = false;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string trimmedLine = lines[i].Trim();
+                if (trimmedLine == "---")
+                {
+                    if (inFrontmatter)
+                    {
+                        yield break;
+                    }
+
+                    inFrontmatter = true;
+                }
+                else if (inFrontmatter)
+                {
+                    yield return (i + 1, trimmedLine);
+                }
+            }
+        }
+
+        private static bool IsMatchingFrontmatterLine(string trimmedLine, string fieldName, string value, bool listItem)
+        {
+            string fieldPrefix = listItem ? $"- {fieldName}:" : $"{fieldName}:";
+            if (!trimmedLine.StartsWith(fieldPrefix, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            return value == null
+                || String.Equals(trimmedLine.Substring(fieldPrefix.Length).Trim(), value, StringComparison.Ordinal);
         }
 
         private static int GetFrontmatterFieldOccurrence(string field)

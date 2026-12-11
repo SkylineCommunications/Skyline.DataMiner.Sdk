@@ -90,13 +90,12 @@ namespace Skyline.DataMiner.Sdk.SubTasks
 
             foreach (IntelligenceHelper.IntelligenceSourceFile sourceFile in intelligenceFiles)
             {
-                if (!ScriptToolValidator.TryValidate(
+                if (!ScriptToolValidator.Validate(
                     sourceFile,
                     script,
                     scriptXmlPath,
                     schemaService,
-                    logger,
-                    out ScriptToolFrontmatter frontmatter))
+                    logger))
                 {
                     isValid = false;
                 }
