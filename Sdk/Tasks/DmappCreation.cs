@@ -26,6 +26,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
     using Skyline.ArtifactDownloader;
     using Skyline.ArtifactDownloader.Identifiers;
     using Skyline.ArtifactDownloader.Services;
+    using Skyline.DataMiner.CICD.Assemblers.Automation;
     using Skyline.DataMiner.CICD.Assemblers.Common.VisualStudio.Projects;
     using Skyline.DataMiner.CICD.Common;
     using Skyline.DataMiner.CICD.DMApp.Common;
@@ -959,7 +960,8 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 MinimumRequiredDmVersion = minimumRequiredDmVersion,
                 MinimumRequiredDmWebVersion = minimumRequiredDmWebVersion,
                 TemporaryDirectory = FileSystem.Instance.Directory.CreateTemporaryDirectory(),
-                GlobalProperties = globalProperties
+                GlobalProperties = globalProperties,
+                AutomationScriptBuildCache = new AutomationScriptBuildCache(),
             };
 
             HandleCatalogManifest(packageCreationData);
@@ -1055,7 +1057,8 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 MinimumRequiredDmVersion = preparedData.MinimumRequiredDmVersion,
                 MinimumRequiredDmWebVersion = preparedData.MinimumRequiredDmWebVersion,
                 Version = preparedData.Version,
-                GlobalProperties = preparedData.GlobalProperties
+                GlobalProperties = preparedData.GlobalProperties,
+                AutomationScriptBuildCache = preparedData.AutomationScriptBuildCache,
             };
         }
 
@@ -1098,7 +1101,8 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 MinimumRequiredDmVersion = preparedData.MinimumRequiredDmVersion,
                 MinimumRequiredDmWebVersion = preparedData.MinimumRequiredDmWebVersion,
                 Version = preparedData.Version,
-                GlobalProperties = preparedData.GlobalProperties
+                GlobalProperties = preparedData.GlobalProperties,
+                AutomationScriptBuildCache = preparedData.AutomationScriptBuildCache,
             };
         }
 
@@ -1125,6 +1129,11 @@ namespace Skyline.DataMiner.Sdk.Tasks
             public Guid CatalogId { get; set; }
 
             public IDictionary<string, string> GlobalProperties { get; set; }
+
+            /// <summary>
+            /// Gets or sets the cache that all Automation scripts of this packaging run share, so referenced projects are evaluated once per run instead of once per script.
+            /// </summary>
+            public AutomationScriptBuildCache AutomationScriptBuildCache { get; set; }
         }
     }
 }

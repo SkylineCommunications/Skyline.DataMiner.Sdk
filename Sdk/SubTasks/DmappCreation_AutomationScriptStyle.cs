@@ -115,6 +115,8 @@
                 automationScriptBuilder = new AutomationScriptBuilder(data.DataMinerSolutionId, script, scriptProjects, data.SolutionProjects, allScripts, logger, data.Project.ProjectDirectory);
             }
 
+            automationScriptBuilder.BuildCache = data.AutomationScriptBuildCache;
+
             BuildResultItems buildResultItems = await automationScriptBuilder.BuildAsync();
 
             return buildResultItems;

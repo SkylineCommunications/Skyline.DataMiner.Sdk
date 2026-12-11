@@ -130,6 +130,7 @@ namespace SdkTests.Tasks
             result.LinkedProjects.Should().ContainSingle()
                 .Which.Configuration.Should().Be(configuration);
             result.LinkedProjects[0].AssemblyName.Should().Be(configuration + "NestedLibrary");
+            result.AutomationScriptBuildCache.Should().NotBeNull().And.BeSameAs(preparedData.AutomationScriptBuildCache);
         }
 
         [TestMethod]
