@@ -1,0 +1,316 @@
+namespace Skyline.DataMiner.Sdk.SubTasks.Intelligence
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Globalization;
+    using System.Linq;
+
+    using Skyline.DataMiner.CICD.FileSystem;
+    using Skyline.DataMiner.CICD.Loggers;
+    using Skyline.DataMiner.CICD.Parsers.Automation.Xml;
+    using Skyline.DataMiner.Intelligence.Schema;
+    using Skyline.DataMiner.Sdk;
+    using Skyline.DataMiner.Sdk.Intelligence;
+
+    using YamlDotNet.Serialization;
+
+    using IntelligenceSourceFile = Skyline.DataMiner.Sdk.Intelligence.Helper.IntelligenceSourceFile;
+
+    internal static class ScriptToolValidator
+    {
+        internal static bool ValidateScript(Script script, string scriptXmlPath, ILogCollector logger)
+        {
+            bool isValid = true;
+
+            if (script.ScriptProtocols.Any())
+            {
+                ReportError(
+                    logger,
+                    $"Automation Script '{script.Name}' contains dummy protocols, which are not supported for Script Tools.",
+                    scriptXmlPath,
+                    FindXmlLineNumber(scriptXmlPath, "Protocols"));
+                isValid = false;
+            }
+
+            if (script.ScriptMemoryFiles.Any())
+            {
+                ReportError(
+                    logger,
+                    $"Automation Script '{script.Name}' contains memory files, which are not supported for Script Tools.",
+                    scriptXmlPath,
+                    FindXmlLineNumber(scriptXmlPath, "Memory"));
+                isValid = false;
+            }
+
+            if (String.Equals(
+                Convert.ToString(script.Interactivity, CultureInfo.InvariantCulture),
+                "Always",
+                StringComparison.OrdinalIgnoreCase))
+            {
+                ReportError(
+                    logger,
+                    $"Automation Script '{script.Name}' uses interactivity 'Always', which is not supported for Script Tools.",
+                    scriptXmlPath,
+                    FindXmlLineNumber(scriptXmlPath, "Interactivity"));
+                isValid = false;
+            }
+
+            return isValid;
+        }
+
+        internal static bool Validate(
+            IntelligenceSourceFile sourceFile,
+            Script script,
+            string scriptXmlPath,
+            ContextArtifactSchemaService schemaService,
+            ILogCollector logger)
+        {
+            bool isValid = true;
+            var validationResult = schemaService.Validate(sourceFile.Content, ContextArtifactType.ScriptTool);
+
+            foreach (var error in validationResult.Errors)
+            {
+                string field = String.IsNullOrWhiteSpace(error.Field) ? String.Empty : $" Field: '{error.Field}'.";
+                ReportError(
+                    logger,
+                    $"Script tool is invalid: {error.Message}{field}",
+                    sourceFile.FullPath,
+                    FindFrontmatterLineNumber(sourceFile.Content, error.Field));
+                isValid = false;
+            }
+
+            if (!isValid)
+            {
+                return false;
+            }
+
+            ScriptToolFrontmatter frontmatter;
+            try
+            {
+                frontmatter = FrontmatterParser.Parse<ScriptToolFrontmatter>(sourceFile.Content);
+            }
+            catch (FrontmatterParseException ex)
+            {
+                ReportError(
+                    logger,
+                    $"Error parsing script tool: {ex.Message}.",
+                    sourceFile.FullPath,
+                    FindFrontmatterLineNumber(sourceFile.Content, null));
+                return false;
+            }
+
+            return ValidateScriptTool(frontmatter, sourceFile, script, logger);
+        }
+
+        private static bool ValidateScriptTool(
+            ScriptToolFrontmatter frontmatter,
+            IntelligenceSourceFile sourceFile,
+            Script script,
+            ILogCollector logger)
+        {
+            bool isValid = true;
+            if (!String.Equals(frontmatter.ScriptName, script.Name, StringComparison.Ordinal))
+            {
+                ReportError(
+                    logger,
+                    $"Script tool references script '{frontmatter.ScriptName}', but it belongs to '{script.Name}'.",
+                    sourceFile.FullPath,
+                    FindFrontmatterLineNumber(sourceFile.Content, "scriptName"));
+                isValid = false;
+            }
+
+            List<ScriptToolInputArgument> inputArguments = frontmatter.InputArguments ?? new List<ScriptToolInputArgument>();
+            foreach (IGrouping<string, ScriptToolInputArgument> duplicateInputArgument in inputArguments
+                .GroupBy(inputArgument => inputArgument.Name, StringComparer.Ordinal)
+                .Where(group => group.Count() > 1))
+            {
+                ReportWarning(
+                    logger,
+                    $"Script tool contains duplicate input argument '{duplicateInputArgument.Key}'.",
+                    sourceFile.FullPath,
+                    FindFrontmatterLineNumber(sourceFile.Content, "name", duplicateInputArgument.Key, 2, true));
+            }
+
+            HashSet<string> inputArgumentNames = new HashSet<string>(
+                inputArguments.Select(inputArgument => inputArgument.Name),
+                StringComparer.Ordinal);
+            HashSet<string> scriptParameterDescriptions = new HashSet<string>(
+                script.ScriptParameters
+                    .Select(parameter => parameter.Description)
+                    .Where(description => !String.IsNullOrWhiteSpace(description))
+                    .Select(description => description.Trim()),
+                StringComparer.Ordinal);
+
+            foreach (string inputArgumentName in inputArgumentNames)
+            {
+                if (!scriptParameterDescriptions.Contains(inputArgumentName))
+                {
+                    ReportError(
+                        logger,
+                        $"Script tool contains input argument '{inputArgumentName}', but no Automation Script parameter has this description.",
+                        sourceFile.FullPath,
+                        FindFrontmatterLineNumber(sourceFile.Content, "name", inputArgumentName, 1, true));
+                    isValid = false;
+                }
+            }
+
+            foreach (string scriptParameterDescription in scriptParameterDescriptions)
+            {
+                if (!inputArgumentNames.Contains(scriptParameterDescription))
+                {
+                    ReportError(
+                        logger,
+                        $"Script tool does not provide an input argument matching Automation Script parameter description '{scriptParameterDescription}'.",
+                        sourceFile.FullPath,
+                        FindFrontmatterLineNumber(sourceFile.Content, "inputArguments"));
+                    isValid = false;
+                }
+            }
+
+            return isValid;
+        }
+
+        private static void ReportError(ILogCollector logger, string message, string filePath, int lineNumber)
+        {
+            if (logger is ISdkLogCollector sdkLogger)
+            {
+                sdkLogger.ReportErrorForFile(message, filePath, lineNumber);
+            }
+            else
+            {
+                logger.ReportError(message);
+            }
+        }
+
+        private static void ReportWarning(ILogCollector logger, string message, string filePath, int lineNumber)
+        {
+            if (logger is ISdkLogCollector sdkLogger)
+            {
+                sdkLogger.ReportWarningForFile(message, filePath, lineNumber);
+            }
+            else
+            {
+                logger.ReportWarning(message);
+            }
+        }
+
+        private static int FindFrontmatterLineNumber(
+            string content,
+            string field,
+            string value = null,
+            int occurrence = 1,
+            bool listItem = false)
+        {
+            string fieldName = GetFrontmatterFieldName(field);
+            listItem |= field?.IndexOf("inputArguments[", StringComparison.OrdinalIgnoreCase) >= 0;
+            int fieldOccurrence = GetFrontmatterFieldOccurrence(field);
+            if (fieldOccurrence >= 0)
+            {
+                occurrence = fieldOccurrence + 1;
+            }
+
+            int matchCount = 0;
+            foreach (var (lineNumber, trimmedLine) in GetFrontmatterLines(content))
+            {
+                if (String.IsNullOrEmpty(fieldName))
+                {
+                    return lineNumber;
+                }
+
+                if (IsMatchingFrontmatterLine(trimmedLine, fieldName, value, listItem) && ++matchCount == occurrence)
+                {
+                    return lineNumber;
+                }
+            }
+
+            return 1;
+        }
+
+        private static IEnumerable<(int LineNumber, string TrimmedLine)> GetFrontmatterLines(string content)
+        {
+            string[] lines = content.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.None);
+            bool inFrontmatter = false;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string trimmedLine = lines[i].Trim();
+                if (trimmedLine == "---")
+                {
+                    if (inFrontmatter)
+                    {
+                        yield break;
+                    }
+
+                    inFrontmatter = true;
+                }
+                else if (inFrontmatter)
+                {
+                    yield return (i + 1, trimmedLine);
+                }
+            }
+        }
+
+        private static bool IsMatchingFrontmatterLine(string trimmedLine, string fieldName, string value, bool listItem)
+        {
+            string fieldPrefix = listItem ? $"- {fieldName}:" : $"{fieldName}:";
+            if (!trimmedLine.StartsWith(fieldPrefix, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            return value == null
+                || String.Equals(trimmedLine.Substring(fieldPrefix.Length).Trim(), value, StringComparison.Ordinal);
+        }
+
+        private static int GetFrontmatterFieldOccurrence(string field)
+        {
+            if (String.IsNullOrWhiteSpace(field))
+            {
+                return -1;
+            }
+
+            int openingBracket = field.IndexOf('[');
+            int closingBracket = field.IndexOf(']', openingBracket + 1);
+            if (openingBracket < 0 || closingBracket <= openingBracket + 1)
+            {
+                return -1;
+            }
+
+            return Int32.TryParse(
+                field.Substring(openingBracket + 1, closingBracket - openingBracket - 1),
+                out int occurrence)
+                ? occurrence
+                : -1;
+        }
+
+        private static string GetFrontmatterFieldName(string field)
+        {
+            if (String.IsNullOrWhiteSpace(field))
+            {
+                return null;
+            }
+
+            int separatorIndex = Math.Max(field.LastIndexOf('.'), field.LastIndexOf('/'));
+            string fieldName = separatorIndex >= 0 ? field.Substring(separatorIndex + 1) : field;
+            int arrayIndex = fieldName.IndexOf('[');
+            return arrayIndex >= 0 ? fieldName.Substring(0, arrayIndex) : fieldName;
+        }
+
+        private static int FindXmlLineNumber(string filePath, string elementName)
+        {
+            string[] lines = FileSystem.Instance.File.ReadAllText(filePath)
+                .Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.None);
+            string elementStart = $"<{elementName}";
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].IndexOf(elementStart, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return i + 1;
+                }
+            }
+
+            return 1;
+        }
+    }
+}

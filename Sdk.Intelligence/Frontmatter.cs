@@ -1,4 +1,4 @@
-﻿namespace Skyline.DataMiner.Sdk.SubTasks.Intelligence
+﻿namespace Skyline.DataMiner.Sdk.Intelligence
 {
     using YamlDotNet.Serialization;
 

@@ -17,9 +17,9 @@
     using Skyline.DataMiner.CICD.Parsers.Automation.Xml;
     using Skyline.DataMiner.Sdk.Helpers;
 
-    using static Tasks.DmappCreation;
+    using PackageCreationData = Skyline.DataMiner.Sdk.Tasks.DmappCreation.PackageCreationData;
 
-    internal static class AutomationScriptStyle
+    internal static partial class AutomationScriptStyle
     {
         public static async Task<AppPackageScript> TryCreatingInstallScript(PackageCreationData data, ILogCollector logger)
         {
@@ -81,7 +81,7 @@
 
         private static async Task<BuildResultItems> BuildScript(PackageCreationData data, ILogCollector logger)
         {
-            var script = Script.Load(FileSystem.Instance.Path.Combine(data.Project.ProjectDirectory, $"{data.Project.ProjectName}.xml"));
+            Script script = Script.Load(GetScriptXmlPath(data));
             var scriptProjects = new Dictionary<string, Project>
             {
                 // Will always be one
@@ -115,9 +115,14 @@
                 automationScriptBuilder = new AutomationScriptBuilder(data.DataMinerSolutionId, script, scriptProjects, data.SolutionProjects, allScripts, logger, data.Project.ProjectDirectory);
             }
 
-            BuildResultItems buildResultItems = await automationScriptBuilder.BuildAsync();
+            return await automationScriptBuilder.BuildAsync();
+        }
 
-            return buildResultItems;
+        private static string GetScriptXmlPath(PackageCreationData data)
+        {
+            return FileSystem.Instance.Path.Combine(
+                data.Project.ProjectDirectory,
+                $"{data.Project.ProjectName}.xml");
         }
 
         private static string ConvertToInstallScript(PackageCreationData data, BuildResultItems buildResultItems)
@@ -192,5 +197,6 @@
             byte[] content = memoryStream.ToArray();
             return content;
         }
+
     }
 }
