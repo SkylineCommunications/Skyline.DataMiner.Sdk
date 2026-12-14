@@ -5,6 +5,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks
     using System.Collections.Immutable;
     using System.IO;
     using System.IO.Compression;
+    using System.Linq;
 
     using Microsoft.Build.Evaluation;
     using Microsoft.Build.Framework;
@@ -19,6 +20,59 @@ namespace Skyline.DataMiner.Sdk.SubTasks
         internal const string ContentZipFileName = "content.zip";
         internal const string VersionFileName = "version.json";
         private const string VersionFileContent = "{ \"version\": 1 }";
+        private const long MaximumUnzippedSizeMb = 250;
+        private const long MaximumZipSizeMb = 50;
+
+        private static readonly HashSet<string> AllowedAssetFileExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            // Web files
+            ".html",
+            ".htm",
+            ".css",
+            ".js",
+            ".mjs",
+            ".webmanifest",
+            ".woff2",
+            ".wasm",
+
+            // Data files
+            ".json",
+            ".xml",
+            ".txt",
+            ".csv",
+            ".pdf",
+
+            // Image files
+            ".jpg",
+            ".jpeg",
+            ".png",
+            ".gif",
+            ".webp",
+            ".avif",
+            ".svg",
+            ".ico",
+
+            // Audio files
+            ".mp3",
+            ".wav",
+            ".ogg",
+            ".oga",
+            ".opus",
+            ".m4a",
+            ".aac",
+            ".flac",
+
+            // Video files
+            ".mp4",
+            ".webm",
+            ".ogv",
+            ".mov",
+            ".m4v",
+
+            // Compression
+            ".br",
+            ".gz",
+        };
 
         /// <summary>
         /// Builds the web application project and creates a zip file with its output folder and App.info.json file, using the same layout as an application export.
@@ -52,8 +106,18 @@ namespace Skyline.DataMiner.Sdk.SubTasks
                     return null;
                 }
 
+                if (!ValidateAssetFiles(outputDirectory, project.ProjectName, logger))
+                {
+                    return null;
+                }
+
                 string zipFilePath = FileSystem.Instance.Path.Combine(data.TemporaryDirectory, $"{project.ProjectName}_{manifest.Id}.zip");
                 CreateZip(outputDirectory, manifest.FilePath, manifest.Id, zipFilePath);
+
+                if (!ValidateZipFileSize(zipFilePath, project.ProjectName, logger))
+                {
+                    return null;
+                }
 
                 return zipFilePath;
             }
@@ -62,6 +126,49 @@ namespace Skyline.DataMiner.Sdk.SubTasks
                 logger.ReportError($"Unexpected exception during package creation for web application '{project.ProjectName}': {e}");
                 return null;
             }
+        }
+
+        internal static bool ValidateAssetFiles(string outputDirectory, string projectName, ISdkLogCollector logger)
+        {
+            string rootDirectory = outputDirectory.TrimEnd('\\', '/');
+            long totalSizeBytes = 0;
+
+            foreach (string file in FileSystem.Instance.Directory.GetFiles(rootDirectory, "*", SearchOption.AllDirectories))
+            {
+                string extension = FileSystem.Instance.Path.GetExtension(file);
+                if (!AllowedAssetFileExtensions.Contains(extension))
+                {
+                    string relativePath = file.Substring(rootDirectory.Length + 1).Replace('\\', '/');
+                    logger.ReportErrorForFile(
+                        $"Web application '{projectName}' contains asset file '{relativePath}' with disallowed extension '{extension}'. " +
+                        $"Allowed extensions: {String.Join(", ", AllowedAssetFileExtensions.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))}.",
+                        file);
+                    return false;
+                }
+
+                totalSizeBytes += new FileInfo(file).Length;
+                if (totalSizeBytes > MaximumUnzippedSizeMb * 1024 * 1024)
+                {
+                    logger.ReportError(
+                        $"Web application '{projectName}' exceeds the maximum unzipped size of {MaximumUnzippedSizeMb} MB.");
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        internal static bool ValidateZipFileSize(string zipFilePath, string projectName, ISdkLogCollector logger)
+        {
+            long zipSizeBytes = new FileInfo(zipFilePath).Length;
+            if (zipSizeBytes > MaximumZipSizeMb * 1024 * 1024)
+            {
+                logger.ReportError(
+                    $"Web application '{projectName}' exceeds the maximum ZIP size of {MaximumZipSizeMb} MB.");
+                return false;
+            }
+
+            return true;
         }
 
         /// <summary>

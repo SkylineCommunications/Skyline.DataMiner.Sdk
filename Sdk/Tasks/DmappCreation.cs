@@ -26,6 +26,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
     using Skyline.ArtifactDownloader;
     using Skyline.ArtifactDownloader.Identifiers;
     using Skyline.ArtifactDownloader.Services;
+    using Skyline.DataMiner.CICD.Assemblers.Automation;
     using Skyline.DataMiner.CICD.Assemblers.Common.VisualStudio.Projects;
     using Skyline.DataMiner.CICD.Common;
     using Skyline.DataMiner.CICD.DMApp.Common;
@@ -112,11 +113,13 @@ namespace Skyline.DataMiner.Sdk.Tasks
             }
 
             Stopwatch timer = Stopwatch.StartNew();
+            Stopwatch stepTimer = Stopwatch.StartNew();
             PackageCreationData preparedData;
 
             try
             {
                 preparedData = PrepareData();
+                Logger.ReportTiming("Prepare data", stepTimer);
             }
             catch (Exception e)
             {
@@ -143,23 +146,38 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 if (IsPackageTypeProject(dataMinerProjectType))
                 {
                     // Package basic files where no special conversion is needed
+                    stepTimer.Restart();
                     PackageBasicFiles(preparedData, appPackageBuilder);
+                    Logger.ReportTiming("Package basic files", stepTimer);
 
                     // Package C# projects
+                    stepTimer.Restart();
                     PackageProjectReferences(preparedData, appPackageBuilder);
+                    Logger.ReportTiming("Package project references", stepTimer);
 
                     // Catalog references
+                    stepTimer.Restart();
                     PackageCatalogReferences(preparedData, appPackageBuilder);
+                    Logger.ReportTiming("Package Catalog references", stepTimer);
 
-                    if (dataMinerProjectType == DataMinerProjectType.TestPackage && !PackageTests(preparedData, appPackageBuilder))
+                    if (dataMinerProjectType == DataMinerProjectType.TestPackage)
                     {
-                        return false;
+                        stepTimer.Restart();
+                        bool testsPackaged = PackageTests(preparedData, appPackageBuilder);
+                        Logger.ReportTiming("Package tests", stepTimer);
+
+                        if (!testsPackaged)
+                        {
+                            return false;
+                        }
                     }
                 }
                 else
                 {
                     // Handle non-package projects
+                    stepTimer.Restart();
                     AddProjectToPackage(preparedData, appPackageBuilder);
+                    Logger.ReportTiming($"Package project '{preparedData.Project.ProjectName}'", stepTimer);
                 }
 
                 if (cancel)
@@ -167,6 +185,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
                     return false;
                 }
 
+                stepTimer.Restart();
                 string outputDirectory = BuildOutputHandler.GetOutputPath(Output, preparedData.Project.ProjectDirectory);
                 string destinationFilePath = FileSystem.Instance.Path.Combine(outputDirectory, $"{PackageId}.{PackageVersion}.dmapp");
 
@@ -189,6 +208,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
                     about = package.CreatePackage(destinationFilePath);
                 }
 
+                Logger.ReportTiming("Create package file", stepTimer);
                 Logger.ReportDebug($"About created package:{Environment.NewLine}{about}");
 
                 Log.LogMessage(MessageImportance.High, $"Successfully created package '{destinationFilePath}'.");
@@ -533,12 +553,16 @@ namespace Skyline.DataMiner.Sdk.Tasks
         {
             Logger.ReportDebug("Packaging project references");
 
+            Stopwatch stopwatch = Stopwatch.StartNew();
             if (!ProjectReferencesHelper.TryResolveProjectReferences(preparedData.Project, out List<string> includedProjectPaths, out string errorMessage))
             {
                 Log.LogError(errorMessage);
                 return;
             }
 
+            Logger.ReportTiming("Resolve ProjectReferences.xml", stopwatch, $"{includedProjectPaths.Count} included project paths");
+
+            stopwatch.Restart();
             List<string> projectsToInclude = new List<string>();
             var solutionProjectsMap = new Dictionary<string, List<Project>>(StringComparer.OrdinalIgnoreCase);
 
@@ -561,12 +585,13 @@ namespace Skyline.DataMiner.Sdk.Tasks
 
                     if (!loadedProjects.TryGetValue(includedProjectPath, out Project includedProject))
                     {
-                        includedProject = Project.Load(includedProjectPath, preparedData.GlobalProperties);
+                        includedProject = LoadProject(includedProjectPath, preparedData.GlobalProperties);
 
                         if (includedProject.DataMinerProjectType == DataMinerProjectType.AutomationScript
                             || includedProject.DataMinerProjectType == DataMinerProjectType.AutomationScriptLibrary)
                         {
                             // Only automation scripts can be part of a solution.
+                            Stopwatch solutionIdStopwatch = Stopwatch.StartNew();
                             Microsoft.Build.Evaluation.Project project = projectCollection.LoadProject(includedProjectPath);
 
                             var property = project.GetProperty("DataMinerSolutionId");
@@ -575,6 +600,8 @@ namespace Skyline.DataMiner.Sdk.Tasks
                             {
                                 solutionId = property.EvaluatedValue;
                             }
+
+                            Logger.ReportTiming($"Read DataMinerSolutionId of '{includedProjectPath}'", solutionIdStopwatch);
                         }
 
                         loadedProjects.Add(includedProjectPath, includedProject);
@@ -608,8 +635,12 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 }
             }
 
+            Logger.ReportTiming("Load included projects", stopwatch,
+                $"{projectsToInclude.Count} DataMiner projects, {solutionProjectsMap.Count} DataMiner solutions");
+
             foreach (var projectToInclude in projectsToInclude)
             {
+                stopwatch.Restart();
                 var includedProject = loadedProjects[projectToInclude];
                 var solutionId = loadedProjectsSolutionIdMap[projectToInclude];
 
@@ -627,6 +658,8 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 }
 
                 AddProjectToPackage(newPreparedData, appPackageBuilder);
+                Logger.ReportTiming($"Package project '{includedProject.ProjectName}'", stopwatch,
+                    $"type: {includedProject.DataMinerProjectType}, solution: '{solutionId}'");
             }
         }
 
@@ -917,7 +950,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
             var globalProperties = BuildEngine9.GetGlobalProperties().ToImmutableDictionary();
 
             // Parsed project file
-            Project project = Project.Load(ProjectFile, globalProperties);
+            Project project = LoadProject(ProjectFile, globalProperties);
             loadedProjects[project.Path] = project;
 
             // Referenced projects (can be relevant for libraries)
@@ -927,7 +960,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 Logger.ReportDebug($"Loading project reference {projectProjectReference.Path} for project {project.ProjectName}");
                 string projectPath = FileSystem.Instance.Path.Combine(project.ProjectDirectory, projectProjectReference.Path);
                 Logger.ReportDebug($"Resolved project reference: {projectPath}");
-                Project referencedProject = Project.Load(projectPath, globalProperties);
+                Project referencedProject = LoadProject(projectPath, globalProperties);
                 referencedProjects.Add(referencedProject);
                 loadedProjects[projectProjectReference.Path] = referencedProject;
             }
@@ -980,13 +1013,23 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 MinimumRequiredDmVersion = minimumRequiredDmVersion,
                 MinimumRequiredDmWebVersion = minimumRequiredDmWebVersion,
                 TemporaryDirectory = FileSystem.Instance.Directory.CreateTemporaryDirectory(),
-                GlobalProperties = globalProperties
+                GlobalProperties = globalProperties,
+                AutomationScriptBuildCache = new AutomationScriptBuildCache(),
             };
 
             HandleCatalogManifest(packageCreationData);
             HandleTokens(packageCreationData);
 
             return packageCreationData;
+        }
+
+        private Project LoadProject(string projectPath, IDictionary<string, string> globalProperties)
+        {
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            Project project = Project.Load(projectPath, globalProperties);
+            Logger.ReportTiming($"Load project '{project.Path}'", stopwatch, $"{project.Files.Count()} code files read");
+
+            return project;
         }
 
         private void HandleCatalogManifest(PackageCreationData packageCreationData)
@@ -1061,7 +1104,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
                     Logger.ReportDebug($"Loading project reference {projectProjectReference.Path} for project {project.ProjectName}");
                     string projectPath = FileSystem.Instance.Path.Combine(project.ProjectDirectory, projectProjectReference.Path);
                     Logger.ReportDebug($"Resolved project reference: {projectPath}");
-                    referencedProject = Project.Load(projectPath, preparedData.GlobalProperties);
+                    referencedProject = LoadProject(projectPath, preparedData.GlobalProperties);
                     loadedProjects.Add(projectProjectReference.Path, referencedProject);
                 }
 
@@ -1076,7 +1119,8 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 MinimumRequiredDmVersion = preparedData.MinimumRequiredDmVersion,
                 MinimumRequiredDmWebVersion = preparedData.MinimumRequiredDmWebVersion,
                 Version = preparedData.Version,
-                GlobalProperties = preparedData.GlobalProperties
+                GlobalProperties = preparedData.GlobalProperties,
+                AutomationScriptBuildCache = preparedData.AutomationScriptBuildCache,
             };
         }
 
@@ -1102,7 +1146,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
                     Logger.ReportDebug($"Loading project reference {projectProjectReference.Path} for project {project.ProjectName}");
                     string projectPath = FileSystem.Instance.Path.Combine(project.ProjectDirectory, projectProjectReference.Path);
                     Logger.ReportDebug($"Resolved project reference: {projectPath}");
-                    referencedProject = Project.Load(projectPath, preparedData.GlobalProperties);
+                    referencedProject = LoadProject(projectPath, preparedData.GlobalProperties);
                     loadedProjects.Add(projectProjectReference.Path, referencedProject);
                 }
 
@@ -1119,7 +1163,8 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 MinimumRequiredDmVersion = preparedData.MinimumRequiredDmVersion,
                 MinimumRequiredDmWebVersion = preparedData.MinimumRequiredDmWebVersion,
                 Version = preparedData.Version,
-                GlobalProperties = preparedData.GlobalProperties
+                GlobalProperties = preparedData.GlobalProperties,
+                AutomationScriptBuildCache = preparedData.AutomationScriptBuildCache,
             };
         }
 
@@ -1146,6 +1191,11 @@ namespace Skyline.DataMiner.Sdk.Tasks
             public Guid CatalogId { get; set; }
 
             public IDictionary<string, string> GlobalProperties { get; set; }
+
+            /// <summary>
+            /// Gets or sets the cache that all Automation scripts of this packaging run share, so referenced projects are evaluated once per run instead of once per script.
+            /// </summary>
+            public AutomationScriptBuildCache AutomationScriptBuildCache { get; set; }
         }
     }
 }

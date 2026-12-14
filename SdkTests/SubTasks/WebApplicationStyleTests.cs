@@ -7,6 +7,7 @@ namespace SdkTests.SubTasks
     using Microsoft.Build.Evaluation;
 
     using Skyline.DataMiner.CICD.FileSystem;
+    using Skyline.DataMiner.Sdk;
     using Skyline.DataMiner.Sdk.SubTasks;
 
     [TestClass]
@@ -78,6 +79,120 @@ namespace SdkTests.SubTasks
 
             // Assert
             result.Should().Be(FileSystem.Instance.Path.GetFullPath(FileSystem.Instance.Path.Combine(tempDirectory, "bin", "Release", "netstandard2.0", "publish", "wwwroot")));
+        }
+
+        [TestMethod]
+        [DataRow("web.config")]
+        [DataRow("Web.Custom.config")]
+        [DataRow(".htaccess")]
+        [DataRow("server.ini")]
+        [DataRow("README")]
+        public void WebApplicationStyle_ValidateAssetFiles_DisallowedFile_ReturnsError(string fileName)
+        {
+            // Arrange
+            string outputDirectory = FileSystem.Instance.Path.Combine(tempDirectory, "dist");
+            FileSystem.Instance.Directory.CreateDirectory(outputDirectory);
+            string disallowedFilePath = FileSystem.Instance.Path.Combine(outputDirectory, fileName);
+            FileSystem.Instance.File.WriteAllText(disallowedFilePath, "disallowed");
+            ISdkLogCollector logger = new TestLogCollector(false);
+
+            // Act
+            bool result = WebApplicationStyle.ValidateAssetFiles(outputDirectory, "MyWebApp", logger);
+
+            // Assert
+            result.Should().BeFalse();
+            logger.Logging.Should().ContainMatch($"ERROR: *asset file '{fileName}' with disallowed extension *");
+            logger.Logging.Should().ContainMatch("ERROR: *Allowed extensions: *.html*");
+            logger.Logging.Should().ContainMatch("ERROR: *Allowed extensions: *.webmanifest*");
+            logger.Logging.Should().ContainMatch("ERROR: *Allowed extensions: *.gz*");
+        }
+
+        [TestMethod]
+        [DataRow("index.html")]
+        [DataRow("index.htm")]
+        [DataRow("styles.css")]
+        [DataRow("app.js")]
+        [DataRow("worker.mjs")]
+        [DataRow("manifest.webmanifest")]
+        [DataRow("font.woff2")]
+        [DataRow("module.wasm")]
+        [DataRow("logo.png")]
+        [DataRow("photo.jpg")]
+        [DataRow("photo.jpeg")]
+        [DataRow("animation.gif")]
+        [DataRow("image.webp")]
+        [DataRow("image.avif")]
+        [DataRow("icon.svg")]
+        [DataRow("favicon.ico")]
+        [DataRow("data.json")]
+        [DataRow("app-settings.json")]
+        [DataRow("feed.xml")]
+        [DataRow("notes.txt")]
+        [DataRow("data.csv")]
+        [DataRow("document.pdf")]
+        [DataRow("audio.mp3")]
+        [DataRow("audio.wav")]
+        [DataRow("audio.ogg")]
+        [DataRow("audio.oga")]
+        [DataRow("audio.opus")]
+        [DataRow("audio.m4a")]
+        [DataRow("audio.aac")]
+        [DataRow("audio.flac")]
+        [DataRow("video.mp4")]
+        [DataRow("video.webm")]
+        [DataRow("video.ogv")]
+        [DataRow("video.mov")]
+        [DataRow("video.m4v")]
+        [DataRow("asset.br")]
+        [DataRow("asset.gz")]
+        public void WebApplicationStyle_ValidateAssetFiles_AllowedFile_ReturnsSuccess(string fileName)
+        {
+            string outputDirectory = FileSystem.Instance.Path.Combine(tempDirectory, "dist");
+            FileSystem.Instance.Directory.CreateDirectory(outputDirectory);
+            FileSystem.Instance.File.WriteAllText(FileSystem.Instance.Path.Combine(outputDirectory, fileName), "{}");
+            ISdkLogCollector logger = new TestLogCollector(false);
+
+            bool result = WebApplicationStyle.ValidateAssetFiles(outputDirectory, "MyWebApp", logger);
+
+            result.Should().BeTrue();
+            logger.Logging.Should().NotContainMatch("ERROR:*");
+        }
+
+        [TestMethod]
+        public void WebApplicationStyle_ValidateAssetFiles_OutputExceeds250MB_ReturnsError()
+        {
+            string outputDirectory = FileSystem.Instance.Path.Combine(tempDirectory, "dist");
+            FileSystem.Instance.Directory.CreateDirectory(outputDirectory);
+            string assetPath = FileSystem.Instance.Path.Combine(outputDirectory, "large.js");
+
+            using (Stream stream = FileSystem.Instance.File.Open(assetPath, FileMode.Create, FileAccess.Write))
+            {
+                stream.SetLength((250L * 1024 * 1024) + 1);
+            }
+
+            ISdkLogCollector logger = new TestLogCollector(false);
+
+            bool result = WebApplicationStyle.ValidateAssetFiles(outputDirectory, "MyWebApp", logger);
+
+            result.Should().BeFalse();
+            logger.Logging.Should().ContainMatch("ERROR: *exceeds the maximum unzipped size of 250 MB.*");
+        }
+
+        [TestMethod]
+        public void WebApplicationStyle_ValidateZipFileSize_ZipExceeds50MB_ReturnsError()
+        {
+            string zipFilePath = FileSystem.Instance.Path.Combine(tempDirectory, "MyWebApp.zip");
+            using (Stream stream = FileSystem.Instance.File.Open(zipFilePath, FileMode.Create, FileAccess.Write))
+            {
+                stream.SetLength((50L * 1024 * 1024) + 1);
+            }
+
+            ISdkLogCollector logger = new TestLogCollector(false);
+
+            bool result = WebApplicationStyle.ValidateZipFileSize(zipFilePath, "MyWebApp", logger);
+
+            result.Should().BeFalse();
+            logger.Logging.Should().ContainMatch("ERROR: *exceeds the maximum ZIP size of 50 MB.*");
         }
 
         [TestMethod]
