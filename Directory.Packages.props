@@ -27,7 +27,7 @@
     <PackageVersion Include="Skyline.DataMiner.CICD.DMApp.Common" Version="$(CicdPackagesVersion)" />
     <PackageVersion Include="Skyline.DataMiner.Core.AppPackageCreator" Version="$(CoreAppPackageVersion)" />
     <PackageVersion Include="Skyline.DataMiner.Core.ArtifactDownloader" Version="$(CoreAppPackageVersion)" />
-    <PackageVersion Include="Skyline.DataMiner.Intelligence.Schema" Version="4.3.16" />
+    <PackageVersion Include="Skyline.DataMiner.Intelligence.Schema" Version="4.5.1" />
     <PackageVersion Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>
 </Project>
