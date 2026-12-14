@@ -156,6 +156,43 @@ namespace SdkTests.SubTasks
         }
 
         [TestMethod]
+        public void WebApplicationStyle_ValidateAssetFiles_OutputExceeds250MB_ReturnsError()
+        {
+            string outputDirectory = FileSystem.Instance.Path.Combine(tempDirectory, "dist");
+            FileSystem.Instance.Directory.CreateDirectory(outputDirectory);
+            string assetPath = FileSystem.Instance.Path.Combine(outputDirectory, "large.js");
+
+            using (Stream stream = FileSystem.Instance.File.Open(assetPath, FileMode.Create, FileAccess.Write))
+            {
+                stream.SetLength((250L * 1024 * 1024) + 1);
+            }
+
+            ISdkLogCollector logger = new TestLogCollector(false);
+
+            bool result = WebApplicationStyle.ValidateAssetFiles(outputDirectory, "MyWebApp", logger);
+
+            result.Should().BeFalse();
+            logger.Logging.Should().ContainMatch("ERROR: *exceeds the maximum unzipped size of 250 MB.*");
+        }
+
+        [TestMethod]
+        public void WebApplicationStyle_ValidateZipFileSize_ZipExceeds50MB_ReturnsError()
+        {
+            string zipFilePath = FileSystem.Instance.Path.Combine(tempDirectory, "MyWebApp.zip");
+            using (Stream stream = FileSystem.Instance.File.Open(zipFilePath, FileMode.Create, FileAccess.Write))
+            {
+                stream.SetLength((50L * 1024 * 1024) + 1);
+            }
+
+            ISdkLogCollector logger = new TestLogCollector(false);
+
+            bool result = WebApplicationStyle.ValidateZipFileSize(zipFilePath, "MyWebApp", logger);
+
+            result.Should().BeFalse();
+            logger.Logging.Should().ContainMatch("ERROR: *exceeds the maximum ZIP size of 50 MB.*");
+        }
+
+        [TestMethod]
         public void WebApplicationStyle_CreateZip_CreatesContentZipWithExportLayout()
         {
             // Arrange

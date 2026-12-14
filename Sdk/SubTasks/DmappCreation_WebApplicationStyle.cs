@@ -19,6 +19,8 @@ namespace Skyline.DataMiner.Sdk.SubTasks
         internal const string ContentZipFileName = "content.zip";
         internal const string VersionFileName = "version.json";
         private const string VersionFileContent = "{ \"version\": 1 }";
+        private const long MaximumUnzippedSizeBytes = 250L * 1024 * 1024;
+        private const long MaximumZipSizeBytes = 50L * 1024 * 1024;
 
         private static readonly HashSet<string> AllowedAssetFileExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -111,6 +113,11 @@ namespace Skyline.DataMiner.Sdk.SubTasks
                 string zipFilePath = FileSystem.Instance.Path.Combine(data.TemporaryDirectory, $"{project.ProjectName}_{manifest.Id}.zip");
                 CreateZip(outputDirectory, manifest.FilePath, manifest.Id, zipFilePath);
 
+                if (!ValidateZipFileSize(zipFilePath, project.ProjectName, logger))
+                {
+                    return null;
+                }
+
                 return zipFilePath;
             }
             catch (Exception e)
@@ -123,6 +130,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks
         internal static bool ValidateAssetFiles(string outputDirectory, string projectName, ISdkLogCollector logger)
         {
             string rootDirectory = outputDirectory.TrimEnd('\\', '/');
+            long totalSizeBytes = 0;
 
             foreach (string file in FileSystem.Instance.Directory.GetFiles(rootDirectory, "*", SearchOption.AllDirectories))
             {
@@ -135,6 +143,27 @@ namespace Skyline.DataMiner.Sdk.SubTasks
                         file);
                     return false;
                 }
+
+                totalSizeBytes += new FileInfo(file).Length;
+                if (totalSizeBytes > MaximumUnzippedSizeBytes)
+                {
+                    logger.ReportError(
+                        $"Web application '{projectName}' exceeds the maximum unzipped size of 250 MB.");
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        internal static bool ValidateZipFileSize(string zipFilePath, string projectName, ISdkLogCollector logger)
+        {
+            long zipSizeBytes = new FileInfo(zipFilePath).Length;
+            if (zipSizeBytes > MaximumZipSizeBytes)
+            {
+                logger.ReportError(
+                    $"Web application '{projectName}' exceeds the maximum ZIP size of 50 MB.");
+                return false;
             }
 
             return true;
