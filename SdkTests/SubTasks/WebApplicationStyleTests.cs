@@ -102,6 +102,9 @@ namespace SdkTests.SubTasks
             // Assert
             result.Should().BeFalse();
             logger.Logging.Should().ContainMatch($"ERROR: *asset file '{fileName}' with disallowed extension *");
+            logger.Logging.Should().ContainMatch("ERROR: *Allowed extensions: *.html*");
+            logger.Logging.Should().ContainMatch("ERROR: *Allowed extensions: *.webmanifest*");
+            logger.Logging.Should().ContainMatch("ERROR: *Allowed extensions: *.gz*");
         }
 
         [TestMethod]

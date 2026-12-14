@@ -5,6 +5,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks
     using System.Collections.Immutable;
     using System.IO;
     using System.IO.Compression;
+    using System.Linq;
 
     using Microsoft.Build.Evaluation;
     using Microsoft.Build.Framework;
@@ -19,8 +20,8 @@ namespace Skyline.DataMiner.Sdk.SubTasks
         internal const string ContentZipFileName = "content.zip";
         internal const string VersionFileName = "version.json";
         private const string VersionFileContent = "{ \"version\": 1 }";
-        private const long MaximumUnzippedSizeBytes = 250L * 1024 * 1024;
-        private const long MaximumZipSizeBytes = 50L * 1024 * 1024;
+        private const long MaximumUnzippedSizeMb = 250;
+        private const long MaximumZipSizeMb = 50;
 
         private static readonly HashSet<string> AllowedAssetFileExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -139,16 +140,17 @@ namespace Skyline.DataMiner.Sdk.SubTasks
                 {
                     string relativePath = file.Substring(rootDirectory.Length + 1).Replace('\\', '/');
                     logger.ReportErrorForFile(
-                        $"Web application '{projectName}' contains asset file '{relativePath}' with disallowed extension '{extension}'.",
+                        $"Web application '{projectName}' contains asset file '{relativePath}' with disallowed extension '{extension}'. " +
+                        $"Allowed extensions: {String.Join(", ", AllowedAssetFileExtensions.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))}.",
                         file);
                     return false;
                 }
 
                 totalSizeBytes += new FileInfo(file).Length;
-                if (totalSizeBytes > MaximumUnzippedSizeBytes)
+                if (totalSizeBytes > MaximumUnzippedSizeMb * 1024 * 1024)
                 {
                     logger.ReportError(
-                        $"Web application '{projectName}' exceeds the maximum unzipped size of 250 MB.");
+                        $"Web application '{projectName}' exceeds the maximum unzipped size of {MaximumUnzippedSizeMb} MB.");
                     return false;
                 }
             }
@@ -159,10 +161,10 @@ namespace Skyline.DataMiner.Sdk.SubTasks
         internal static bool ValidateZipFileSize(string zipFilePath, string projectName, ISdkLogCollector logger)
         {
             long zipSizeBytes = new FileInfo(zipFilePath).Length;
-            if (zipSizeBytes > MaximumZipSizeBytes)
+            if (zipSizeBytes > MaximumZipSizeMb * 1024 * 1024)
             {
                 logger.ReportError(
-                    $"Web application '{projectName}' exceeds the maximum ZIP size of 50 MB.");
+                    $"Web application '{projectName}' exceeds the maximum ZIP size of {MaximumZipSizeMb} MB.");
                 return false;
             }
 
