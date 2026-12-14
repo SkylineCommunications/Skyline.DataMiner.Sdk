@@ -3,7 +3,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <!-- Keep MSBuild versions aligned; 18.9 is the last release line with .NET 10 assets. -->
     <MicrosoftBuildVersion>18.9.6</MicrosoftBuildVersion>
-    <CicdPackagesVersion>6.7.2-performance.2</CicdPackagesVersion>
+    <CicdPackagesVersion>6.8.0</CicdPackagesVersion>
     <CoreAppPackageVersion>4.5.1</CoreAppPackageVersion>
   </PropertyGroup>
   <ItemGroup>
