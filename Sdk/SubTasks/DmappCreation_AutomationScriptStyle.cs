@@ -130,6 +130,8 @@
             BuildResultItems buildResultItems = await automationScriptBuilder.BuildAsync();
             logger.ReportTiming($"Assemble script '{data.Project.ProjectName}'", stopwatch,
                 $"solution: '{data.DataMinerSolutionId}', {data.SolutionProjects?.Count ?? 0} solution projects");
+
+            return buildResultItems;
         }
 
         private static string GetScriptXmlPath(PackageCreationData data)
