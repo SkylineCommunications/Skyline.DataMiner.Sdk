@@ -20,12 +20,55 @@ namespace Skyline.DataMiner.Sdk.SubTasks
         internal const string VersionFileName = "version.json";
         private const string VersionFileContent = "{ \"version\": 1 }";
 
-        private static readonly HashSet<string> DisallowedAssetFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        private static readonly HashSet<string> AllowedAssetFileExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "web.config",
-            "Web.Debug.config",
-            "Web.Release.config",
-            ".htaccess",
+            // Web files
+            ".html",
+            ".htm",
+            ".css",
+            ".js",
+            ".mjs",
+            ".webmanifest",
+            ".woff2",
+            ".wasm",
+
+            // Data files
+            ".json",
+            ".xml",
+            ".txt",
+            ".csv",
+            ".pdf",
+
+            // Image files
+            ".jpg",
+            ".jpeg",
+            ".png",
+            ".gif",
+            ".webp",
+            ".avif",
+            ".svg",
+            ".ico",
+
+            // Audio files
+            ".mp3",
+            ".wav",
+            ".ogg",
+            ".oga",
+            ".opus",
+            ".m4a",
+            ".aac",
+            ".flac",
+
+            // Video files
+            ".mp4",
+            ".webm",
+            ".ogv",
+            ".mov",
+            ".m4v",
+
+            // Compression
+            ".br",
+            ".gz",
         };
 
         /// <summary>
@@ -83,12 +126,12 @@ namespace Skyline.DataMiner.Sdk.SubTasks
 
             foreach (string file in FileSystem.Instance.Directory.GetFiles(rootDirectory, "*", SearchOption.AllDirectories))
             {
-                string fileName = FileSystem.Instance.Path.GetFileName(file);
-                if (DisallowedAssetFileNames.Contains(fileName))
+                string extension = FileSystem.Instance.Path.GetExtension(file);
+                if (!AllowedAssetFileExtensions.Contains(extension))
                 {
                     string relativePath = file.Substring(rootDirectory.Length + 1).Replace('\\', '/');
                     logger.ReportErrorForFile(
-                        $"Web application '{projectName}' contains disallowed asset file '{relativePath}'.",
+                        $"Web application '{projectName}' contains asset file '{relativePath}' with disallowed extension '{extension}'.",
                         file);
                     return false;
                 }

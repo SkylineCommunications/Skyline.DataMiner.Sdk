@@ -83,9 +83,10 @@ namespace SdkTests.SubTasks
 
         [TestMethod]
         [DataRow("web.config")]
-        [DataRow("Web.Debug.config")]
-        [DataRow("Web.Release.config")]
+        [DataRow("Web.Custom.config")]
         [DataRow(".htaccess")]
+        [DataRow("server.ini")]
+        [DataRow("README")]
         public void WebApplicationStyle_ValidateAssetFiles_DisallowedFile_ReturnsError(string fileName)
         {
             // Arrange
@@ -100,16 +101,47 @@ namespace SdkTests.SubTasks
 
             // Assert
             result.Should().BeFalse();
-            logger.Logging.Should().ContainMatch($"ERROR: *disallowed asset file '{fileName}'*");
+            logger.Logging.Should().ContainMatch($"ERROR: *asset file '{fileName}' with disallowed extension *");
         }
 
         [TestMethod]
         [DataRow("index.html")]
+        [DataRow("index.htm")]
         [DataRow("styles.css")]
         [DataRow("app.js")]
+        [DataRow("worker.mjs")]
+        [DataRow("manifest.webmanifest")]
+        [DataRow("font.woff2")]
+        [DataRow("module.wasm")]
         [DataRow("logo.png")]
+        [DataRow("photo.jpg")]
+        [DataRow("photo.jpeg")]
+        [DataRow("animation.gif")]
+        [DataRow("image.webp")]
+        [DataRow("image.avif")]
+        [DataRow("icon.svg")]
+        [DataRow("favicon.ico")]
         [DataRow("data.json")]
         [DataRow("app-settings.json")]
+        [DataRow("feed.xml")]
+        [DataRow("notes.txt")]
+        [DataRow("data.csv")]
+        [DataRow("document.pdf")]
+        [DataRow("audio.mp3")]
+        [DataRow("audio.wav")]
+        [DataRow("audio.ogg")]
+        [DataRow("audio.oga")]
+        [DataRow("audio.opus")]
+        [DataRow("audio.m4a")]
+        [DataRow("audio.aac")]
+        [DataRow("audio.flac")]
+        [DataRow("video.mp4")]
+        [DataRow("video.webm")]
+        [DataRow("video.ogv")]
+        [DataRow("video.mov")]
+        [DataRow("video.m4v")]
+        [DataRow("asset.br")]
+        [DataRow("asset.gz")]
         public void WebApplicationStyle_ValidateAssetFiles_AllowedFile_ReturnsSuccess(string fileName)
         {
             string outputDirectory = FileSystem.Instance.Path.Combine(tempDirectory, "dist");
