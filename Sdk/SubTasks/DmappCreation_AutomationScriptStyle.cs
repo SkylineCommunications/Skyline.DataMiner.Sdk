@@ -2,6 +2,7 @@
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics;
     using System.IO;
     using System.Linq;
     using System.Text;
@@ -63,6 +64,7 @@
             {
                 BuildResultItems buildResultItems = await BuildScript(data, logger);
 
+                Stopwatch stopwatch = Stopwatch.StartNew();
                 var appPackageAutomationScriptBuilder = new AppPackageAutomationScript.AppPackageAutomationScriptBuilder(data.Project.ProjectName,
                     data.Version,
                     ConvertToBytes(buildResultItems.Document));
@@ -70,7 +72,11 @@
                 AddNuGetAssemblies(buildResultItems, appPackageAutomationScriptBuilder, logger);
                 AddDllAssemblies(buildResultItems, appPackageAutomationScriptBuilder, logger);
 
-                return appPackageAutomationScriptBuilder.Build();
+                IAppPackageAutomationScript automationScript = appPackageAutomationScriptBuilder.Build();
+                logger.ReportTiming($"Add script '{data.Project.ProjectName}' to package", stopwatch,
+                    $"{buildResultItems.Assemblies.Count} NuGet assemblies, {buildResultItems.DllAssemblies.Count} DLL assemblies");
+
+                return automationScript;
             }
             catch (Exception e)
             {
@@ -81,6 +87,7 @@
 
         private static async Task<BuildResultItems> BuildScript(PackageCreationData data, ILogCollector logger)
         {
+            Stopwatch stopwatch = Stopwatch.StartNew();
             var script = Script.Load(FileSystem.Instance.Path.Combine(data.Project.ProjectDirectory, $"{data.Project.ProjectName}.xml"));
             var scriptProjects = new Dictionary<string, Project>
             {
@@ -115,7 +122,14 @@
                 automationScriptBuilder = new AutomationScriptBuilder(data.DataMinerSolutionId, script, scriptProjects, data.SolutionProjects, allScripts, logger, data.Project.ProjectDirectory);
             }
 
+            automationScriptBuilder.BuildCache = data.AutomationScriptBuildCache;
+            logger.ReportTiming($"Prepare script '{data.Project.ProjectName}'", stopwatch,
+                $"{data.LinkedProjects.Count} linked projects, {allScripts.Count} linked scripts");
+
+            stopwatch.Restart();
             BuildResultItems buildResultItems = await automationScriptBuilder.BuildAsync();
+            logger.ReportTiming($"Assemble script '{data.Project.ProjectName}'", stopwatch,
+                $"solution: '{data.DataMinerSolutionId}', {data.SolutionProjects?.Count ?? 0} solution projects");
 
             return buildResultItems;
         }
