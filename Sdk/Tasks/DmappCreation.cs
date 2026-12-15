@@ -669,6 +669,11 @@ namespace Skyline.DataMiner.Sdk.Tasks
             {
                 case DataMinerProjectType.AutomationScript:
                     {
+                        if (!AutomationScriptStyle.ValidateAutomationScriptIntelligence(preparedData, Logger))
+                        {
+                            return;
+                        }
+
                         var automationScript = AutomationScriptStyle.TryBuildingAutomationScript(preparedData, Logger).WaitAndUnwrapException();
 
                         if (automationScript == null)
