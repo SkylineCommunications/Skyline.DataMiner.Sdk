@@ -192,6 +192,8 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 IAppPackage package = appPackageBuilder.Build();
                 if (!IntelligenceNameValidator.Validate(package.IntelligenceFiles, Logger))
                 {
+                    // If there are duplicate intelligence names, we cannot create the package because it would be invalid.
+                    // For example, multiple intelligence projects or overlap with intelligence files in automation script projects.
                     return false;
                 }
 

@@ -3,7 +3,6 @@ namespace Skyline.DataMiner.Sdk.SubTasks.Intelligence
     using System.Collections.Generic;
     using System.Linq;
 
-    using Skyline.AppInstaller;
     using Skyline.AppInstaller.Interfaces;
     using Skyline.DataMiner.CICD.Loggers;
     using Skyline.DataMiner.Sdk.Intelligence;
