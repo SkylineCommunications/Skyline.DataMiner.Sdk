@@ -41,6 +41,7 @@
 
   <ItemGroup>
     <PackageReference Include="Skyline.DataMiner.Intelligence.Schema" />
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
   <ItemGroup>

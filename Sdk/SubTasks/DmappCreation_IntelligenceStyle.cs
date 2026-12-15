@@ -8,36 +8,26 @@
 
     using Skyline.AppInstaller;
     using Skyline.AppInstaller.Interfaces;
-    using Skyline.DataMiner.CICD.Loggers;
     using Skyline.DataMiner.Sdk.Helpers;
-    using Skyline.DataMiner.Sdk.SubTasks.Intelligence;
-
-    using YamlDotNet.Serialization;
-    using YamlDotNet.Serialization.NamingConventions;
-
-    using static Skyline.DataMiner.Sdk.Tasks.DmappCreation;
+    using Skyline.DataMiner.Sdk.Intelligence;
 
     using IntelligenceHelper = Skyline.DataMiner.Sdk.Intelligence.Helper;
+    using PackageCreationData = Skyline.DataMiner.Sdk.Tasks.DmappCreation.PackageCreationData;
 
     internal static class IntelligenceStyle
     {
-        public static Task<IReadOnlyCollection<IAppPackageIntelligenceFile>> TryBuildingIntelligence(PackageCreationData data, ILogCollector logger)
+        public static Task<IReadOnlyCollection<IAppPackageIntelligenceFile>> TryBuildingIntelligenceProject(PackageCreationData data, ISdkLogCollector logger)
         {
             try
             {
                 var buildResult = new List<IAppPackageIntelligenceFile>();
                 var intelligenceFiles = LoadIntelligenceFiles(data);
 
-                var yamlDeserializer = new DeserializerBuilder()
-                    .WithNamingConvention(CamelCaseNamingConvention.Instance)
-                    .IgnoreUnmatchedProperties()
-                    .Build();
-
-                buildResult.AddRange(BuildAgents(intelligenceFiles, logger, yamlDeserializer));
-                buildResult.AddRange(BuildSkills(intelligenceFiles, logger, yamlDeserializer));
-                buildResult.AddRange(BuildDomTools(intelligenceFiles, logger, yamlDeserializer));
-                buildResult.AddRange(BuildDataSourceTools(intelligenceFiles, logger, yamlDeserializer));
-                buildResult.AddRange(BuildScriptTools(intelligenceFiles, logger, yamlDeserializer));
+                buildResult.AddRange(BuildAgents(intelligenceFiles, logger));
+                buildResult.AddRange(BuildSkills(intelligenceFiles, logger));
+                buildResult.AddRange(BuildDomTools(intelligenceFiles, logger));
+                buildResult.AddRange(BuildDataSourceTools(intelligenceFiles, logger));
+                buildResult.AddRange(BuildScriptTools(intelligenceFiles, logger));
 
                 return Task.FromResult<IReadOnlyCollection<IAppPackageIntelligenceFile>>(
                     new ReadOnlyCollection<IAppPackageIntelligenceFile>(buildResult));
@@ -51,17 +41,17 @@
             }
         }
 
-        private static IEnumerable<IAppPackageIntelligenceFile> BuildAgents(IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles, ILogCollector logger, IDeserializer deserializer)
+        private static IEnumerable<IAppPackageIntelligenceFile> BuildAgents(IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles, ISdkLogCollector logger)
         {
 
             foreach (var agent in intelligenceFiles.Where(file =>
                 file.RelativePath.StartsWith(@"Agents\", StringComparison.OrdinalIgnoreCase) ||
                 file.RelativePath.StartsWith(@"Agents/", StringComparison.OrdinalIgnoreCase)))
             {
-                var frontmatter = new AgentFrontmatter();
+                AgentFrontmatter frontmatter;
                 try
                 {
-                    frontmatter = ParseFrontmatter<AgentFrontmatter>(deserializer, agent.Content);
+                    frontmatter = FrontmatterParser.Parse<AgentFrontmatter>(agent.Content);
                     if (String.IsNullOrEmpty(frontmatter.Name))
                     {
                         throw new FrontmatterParseException("Agent frontmatter must contain a 'name' field.");
@@ -69,7 +59,7 @@
                 }
                 catch (FrontmatterParseException ex)
                 {
-                    logger.ReportError($"Error parsing frontmatter for agent file '{agent.RelativePath}': {ex.Message}. Full path: {agent.FullPath}");
+                    logger.ReportErrorForFile($"Error parsing frontmatter for agent file '{agent.RelativePath}': {ex.Message}.", agent.FullPath);
                     continue; // Skip this agent file and continue with the next one
                 }
 
@@ -77,17 +67,17 @@
             }
         }
 
-        private static IEnumerable<IAppPackageIntelligenceFile> BuildSkills(IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles, ILogCollector logger, IDeserializer deserializer)
+        private static IEnumerable<IAppPackageIntelligenceFile> BuildSkills(IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles, ISdkLogCollector logger)
         {
             foreach (var skill in intelligenceFiles.Where(file =>
                 file.RelativePath.StartsWith(@"Skills\", StringComparison.OrdinalIgnoreCase) ||
                 file.RelativePath.StartsWith(@"Skills/", StringComparison.OrdinalIgnoreCase)))
             {
-                var frontmatter = new Frontmatter();
+                Frontmatter frontmatter;
 
                 try
                 {
-                    frontmatter = ParseFrontmatter<Frontmatter>(deserializer, skill.Content);
+                    frontmatter = FrontmatterParser.Parse<Frontmatter>(skill.Content);
                     if (String.IsNullOrEmpty(frontmatter.Name))
                     {
                         throw new FrontmatterParseException("Skill frontmatter must contain a 'name' field.");
@@ -95,25 +85,25 @@
                 }
                 catch (FrontmatterParseException ex)
                 {
-                    logger.ReportError($"Error parsing frontmatter for agent file '{skill.RelativePath}': {ex.Message}. Full path: {skill.FullPath}");
-                    continue; // Skip this agent file and continue with the next one
+                    logger.ReportErrorForFile($"Error parsing frontmatter for skill file '{skill.RelativePath}': {ex.Message}.", skill.FullPath);
+                    continue; // Skip this skill file and continue with the next one
                 }
 
                 yield return new AppPackageIntelligenceFile(frontmatter.Name, skill.Content, IntelligenceFileType.Skill);
             }
         }
 
-        private static IEnumerable<IAppPackageIntelligenceFile> BuildDomTools(IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles, ILogCollector logger, IDeserializer deserializer)
+        private static IEnumerable<IAppPackageIntelligenceFile> BuildDomTools(IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles, ISdkLogCollector logger)
         {
             foreach (var dom in intelligenceFiles.Where(file =>
                 file.RelativePath.StartsWith(@"Dom\", StringComparison.OrdinalIgnoreCase) ||
                 file.RelativePath.StartsWith(@"Dom/", StringComparison.OrdinalIgnoreCase)))
             {
-                var frontmatter = new Frontmatter();
+                Frontmatter frontmatter;
 
                 try
                 {
-                    frontmatter = ParseFrontmatter<Frontmatter>(deserializer, dom.Content);
+                    frontmatter = FrontmatterParser.Parse<Frontmatter>(dom.Content);
                     if (String.IsNullOrEmpty(frontmatter.Name))
                     {
                         throw new FrontmatterParseException("Dom frontmatter must contain a 'name' field.");
@@ -121,25 +111,25 @@
                 }
                 catch (FrontmatterParseException ex)
                 {
-                    logger.ReportError($"Error parsing frontmatter for agent file '{dom.RelativePath}': {ex.Message}. Full path: {dom.FullPath}");
-                    continue; // Skip this agent file and continue with the next one
+                    logger.ReportErrorForFile($"Error parsing frontmatter for dom file '{dom.RelativePath}': {ex.Message}.", dom.FullPath);
+                    continue; // Skip this dom file and continue with the next one
                 }
 
                 yield return new AppPackageIntelligenceFile(frontmatter.Name, dom.Content, IntelligenceFileType.DomTool);
             }
         }
 
-        private static IEnumerable<IAppPackageIntelligenceFile> BuildDataSourceTools(IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles, ILogCollector logger, IDeserializer deserializer)
+        private static IEnumerable<IAppPackageIntelligenceFile> BuildDataSourceTools(IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles, ISdkLogCollector logger)
         {
             foreach (var datasource in intelligenceFiles.Where(file =>
                 file.RelativePath.StartsWith(@"AdHoc\", StringComparison.OrdinalIgnoreCase) ||
                 file.RelativePath.StartsWith(@"AdHoc/", StringComparison.OrdinalIgnoreCase)))
             {
-                var frontmatter = new Frontmatter();
+                Frontmatter frontmatter;
 
                 try
                 {
-                    frontmatter = ParseFrontmatter<Frontmatter>(deserializer, datasource.Content);
+                    frontmatter = FrontmatterParser.Parse<Frontmatter>(datasource.Content);
                     if (String.IsNullOrEmpty(frontmatter.Name))
                     {
                         throw new FrontmatterParseException("DataSource frontmatter must contain a 'name' field.");
@@ -147,25 +137,25 @@
                 }
                 catch (FrontmatterParseException ex)
                 {
-                    logger.ReportError($"Error parsing frontmatter for agent file '{datasource.RelativePath}': {ex.Message}. Full path: {datasource.FullPath}");
-                    continue; // Skip this agent file and continue with the next one
+                    logger.ReportErrorForFile($"Error parsing frontmatter for data source file '{datasource.RelativePath}': {ex.Message}.", datasource.FullPath);
+                    continue; // Skip this data source file and continue with the next one
                 }
 
                 yield return new AppPackageIntelligenceFile(frontmatter.Name, datasource.Content, IntelligenceFileType.AdhocTool);
             }
         }
 
-        private static IEnumerable<IAppPackageIntelligenceFile> BuildScriptTools(IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles, ILogCollector logger, IDeserializer deserializer)
+        private static IEnumerable<IAppPackageIntelligenceFile> BuildScriptTools(IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles, ISdkLogCollector logger)
         {
             foreach (var script in intelligenceFiles.Where(file =>
                 file.RelativePath.StartsWith(@"Scripts\", StringComparison.OrdinalIgnoreCase) ||
                 file.RelativePath.StartsWith(@"Scripts/", StringComparison.OrdinalIgnoreCase)))
             {
-                var frontmatter = new Frontmatter();
+                Frontmatter frontmatter;
 
                 try
                 {
-                    frontmatter = ParseFrontmatter<Frontmatter>(deserializer, script.Content);
+                    frontmatter = FrontmatterParser.Parse<Frontmatter>(script.Content);
                     if (String.IsNullOrEmpty(frontmatter.Name))
                     {
                         throw new FrontmatterParseException("DataSource frontmatter must contain a 'name' field.");
@@ -173,8 +163,8 @@
                 }
                 catch (FrontmatterParseException ex)
                 {
-                    logger.ReportError($"Error parsing frontmatter for agent file '{script.RelativePath}': {ex.Message}. Full path: {script.FullPath}");
-                    continue; // Skip this agent file and continue with the next one
+                    logger.ReportErrorForFile($"Error parsing frontmatter for script file '{script.RelativePath}': {ex.Message}.", script.FullPath);
+                    continue; // Skip this script file and continue with the next one
                 }
 
                 yield return new AppPackageIntelligenceFile(frontmatter.Name, script.Content, IntelligenceFileType.ScriptTool);
@@ -186,36 +176,5 @@
             return IntelligenceHelper.LoadIntelligenceFiles(data.Project.ProjectDirectory);
         }
 
-        internal static TFrontmatter ParseFrontmatter<TFrontmatter>(IDeserializer deserializer, string content)
-            where TFrontmatter : Frontmatter, new()
-        {
-            if (!content.StartsWith("---"))
-            {
-                throw new FrontmatterParseException("Document must start with YAML frontmatter (---)");
-            }
-
-            var parts = content.Split(new[] { "---" }, 3, StringSplitOptions.None);
-
-            if (parts.Length < 3)
-            {
-                throw new FrontmatterParseException("Frontmatter not properly closed with ---");
-            }
-
-            var frontmatterStr = parts[1];
-            var body = parts[2].Trim();
-
-            TFrontmatter frontmatter;
-            try
-            {
-                frontmatter = deserializer.Deserialize<TFrontmatter>(frontmatterStr)
-                    ?? new TFrontmatter();
-            }
-            catch (Exception ex)
-            {
-                throw new FrontmatterParseException($"Invalid YAML in frontmatter: {ex.Message}", ex);
-            }
-
-            return frontmatter;
-        }
     }
 }

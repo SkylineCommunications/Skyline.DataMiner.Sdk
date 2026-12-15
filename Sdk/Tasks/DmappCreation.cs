@@ -35,9 +35,9 @@ namespace Skyline.DataMiner.Sdk.Tasks
     using Skyline.DataMiner.Sdk.Helpers;
     using Skyline.DataMiner.Sdk.Shell;
     using Skyline.DataMiner.Sdk.SubTasks;
+    using Skyline.DataMiner.Sdk.SubTasks.Intelligence;
 
-    using static Skyline.AppInstaller.AppPackage;
-
+    using AppPackage = Skyline.AppInstaller.AppPackage;
     using Task = Microsoft.Build.Utilities.Task;
 
     public class DmappCreation : Task, ICancelableTask
@@ -190,6 +190,13 @@ namespace Skyline.DataMiner.Sdk.Tasks
                 string destinationFilePath = FileSystem.Instance.Path.Combine(outputDirectory, $"{PackageId}.{PackageVersion}.dmapp");
 
                 IAppPackage package = appPackageBuilder.Build();
+                if (!IntelligenceNameValidator.Validate(package.IntelligenceFiles, Logger))
+                {
+                    // If there are duplicate intelligence names, we cannot create the package because it would be invalid.
+                    // For example, multiple intelligence projects or overlap with intelligence files in automation script projects.
+                    return false;
+                }
+
                 string about;
                 if (dataMinerProjectType == DataMinerProjectType.TestPackage)
                 {
@@ -230,7 +237,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
                    dataMinerProjectType == DataMinerProjectType.TestPackage; // TestPackage is a wrapper around a normal Package
         }
 
-        private bool PackageTests(PackageCreationData preparedData, AppPackageBuilder appPackageBuilder)
+        private bool PackageTests(PackageCreationData preparedData, AppPackage.AppPackageBuilder appPackageBuilder)
         {
             // Special For Tests.
             string testPackageContentPath = FileSystem.Instance.Path.Combine(preparedData.Project.ProjectDirectory, "TestPackageContent");
@@ -278,7 +285,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
             return true;
         }
 
-        private bool AddTestsPipelineScripts(AppPackageBuilder appPackageBuilder, string testPackageContentPath)
+        private bool AddTestsPipelineScripts(AppPackage.AppPackageBuilder appPackageBuilder, string testPackageContentPath)
         {
             string testPackagePipelinePath =
                  FileSystem.Instance.Path.Combine(testPackageContentPath, "TestPackagePipeline");
@@ -520,7 +527,6 @@ namespace Skyline.DataMiner.Sdk.Tasks
                             Logger.ReportStatus($"{collectTestsFile} [Progress] {rec.Activity} ({rec.PercentComplete}%)");
                         };
 
-
                         ps.Invoke();
                         Log.LogMessage(MessageImportance.High, $"Finished {collectTestsFile}...");
 
@@ -664,6 +670,28 @@ namespace Skyline.DataMiner.Sdk.Tasks
             switch (preparedData.Project.DataMinerProjectType)
             {
                 case DataMinerProjectType.AutomationScript:
+                    {
+                        if (!AutomationScriptStyle.ValidateAutomationScriptIntelligence(preparedData, Logger))
+                        {
+                            return;
+                        }
+
+                        var automationScript = AutomationScriptStyle.TryBuildingAutomationScript(preparedData, Logger).WaitAndUnwrapException();
+
+                        if (automationScript == null)
+                        {
+                            return;
+                        }
+
+                        appPackageBuilder.WithAutomationScript(automationScript);
+
+                        foreach (var intelligenceFile in AutomationScriptStyle.BuildAutomationScriptIntelligence(preparedData))
+                        {
+                            appPackageBuilder.WithIntelligenceFile(intelligenceFile);
+                        }
+
+                        break;
+                    }
                 case DataMinerProjectType.AutomationScriptLibrary:
                 case DataMinerProjectType.UserDefinedApi:
                 case DataMinerProjectType.AdHocDataSource: // Could change in the future as this is automation script style (although it doesn't behave as an automation script)
@@ -676,6 +704,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
                         }
 
                         appPackageBuilder.WithAutomationScript(automationScript);
+
                         break;
                     }
                 case DataMinerProjectType.Package:
@@ -685,7 +714,7 @@ namespace Skyline.DataMiner.Sdk.Tasks
 
                 case DataMinerProjectType.Intelligence:
                     {
-                        var buildResult = IntelligenceStyle.TryBuildingIntelligence(preparedData, Logger).WaitAndUnwrapException();
+                        var buildResult = IntelligenceStyle.TryBuildingIntelligenceProject(preparedData, Logger).WaitAndUnwrapException();
 
                         if (buildResult == null || !buildResult.Any())
                         {

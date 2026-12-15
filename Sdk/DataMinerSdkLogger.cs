@@ -13,6 +13,10 @@
         IReadOnlyList<string> Logging { get; }
 
         void ReportErrorForFile(string error, string filepath);
+
+        void ReportErrorForFile(string error, string filepath, int lineNumber);
+
+        void ReportWarningForFile(string warning, string filepath, int lineNumber);
     }
 
     internal class DataMinerSdkLogger : ISdkLogCollector
@@ -39,7 +43,12 @@
 
         public void ReportErrorForFile(string error, string filepath)
         {
-            logger.LogError(null, null, null, filepath, 0, 0, 0, 0, error);
+            ReportErrorForFile(error, filepath, 0);
+        }
+
+        public void ReportErrorForFile(string error, string filepath, int lineNumber)
+        {
+            logger.LogError(null, null, null, filepath, lineNumber, 0, lineNumber, 0, error);
             logging.Add(error);
         }
 
@@ -60,6 +69,12 @@
         public void ReportWarning(string warning)
         {
             logger.LogWarning(warning);
+            logging.Add(warning);
+        }
+
+        public void ReportWarningForFile(string warning, string filepath, int lineNumber)
+        {
+            logger.LogWarning(null, null, null, filepath, lineNumber, 0, lineNumber, 0, warning);
             logging.Add(warning);
         }
 
