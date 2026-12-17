@@ -4,7 +4,7 @@
     <!-- Keep MSBuild versions aligned; 18.9 is the last release line with .NET 10 assets. -->
     <MicrosoftBuildVersion>18.9.6</MicrosoftBuildVersion>
     <CicdPackagesVersion>6.8.0</CicdPackagesVersion>
-    <CoreAppPackageVersion>5.0.0</CoreAppPackageVersion>
+    <CoreAppPackageVersion>5.0.1</CoreAppPackageVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="FluentAssertions" Version="7.2.2" />
