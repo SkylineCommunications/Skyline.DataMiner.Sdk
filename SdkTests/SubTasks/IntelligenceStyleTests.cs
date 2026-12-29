@@ -105,6 +105,54 @@ namespace SdkTests.SubTasks
             }
         }
 
+        [TestMethod]
+        public void TryBuildingIntelligenceProject_SkillFolderWithReferences_PackagesSkillAndReferences()
+        {
+            string projectDirectory = CreateProjectDirectory();
+            try
+            {
+                string skillDirectory = Path.Combine(projectDirectory, "Skills", "incident-reporting");
+                Directory.CreateDirectory(Path.Combine(skillDirectory, "templates"));
+                File.WriteAllText(
+                    Path.Combine(skillDirectory, "SKILL.md"),
+                    """
+                    ---
+                    name: incident-reporting
+                    ---
+                    Use additional-context.md and templates/incident-summary.md.
+                    """);
+                File.WriteAllText(Path.Combine(skillDirectory, "additional-context.md"), "# Context");
+                File.WriteAllText(Path.Combine(skillDirectory, "templates", "incident-summary.md"), "# Summary");
+                File.WriteAllText(Path.Combine(skillDirectory, "templates", "severity.json"), "{ \"levels\": [] }");
+                File.WriteAllText(Path.Combine(skillDirectory, "diagram.png"), "not a supported reference");
+                File.WriteAllText(Path.Combine(skillDirectory, "collect-alarms.py"), "print('scripts are not packaged')");
+                WriteIntelligenceFile(projectDirectory, Path.Combine("Skills", "incident-reporting"), "standalone.md", "standalone");
+                WriteIntelligenceFile(projectDirectory, "Skills", "legacy.md", "legacy");
+                WriteIntelligenceFile(projectDirectory, Path.Combine("Skills", "legacy-folder"), "legacy-in-folder.md", "legacy-in-folder");
+
+                (IReadOnlyCollection<Skyline.AppInstaller.Interfaces.IAppPackageIntelligenceFile> result, TestLogCollector logger) =
+                    BuildIntelligenceProject(projectDirectory);
+
+                logger.Logging.Should().BeEmpty();
+                result.Select(file => (file.Identifier, file.FileType)).Should().BeEquivalentTo(new[]
+                {
+                    ("incident-reporting", Skyline.AppInstaller.Interfaces.IntelligenceFileType.Skill),
+                    (@"incident-reporting\additional-context.md", Skyline.AppInstaller.Interfaces.IntelligenceFileType.SkillReference),
+                    (@"incident-reporting\templates\incident-summary.md", Skyline.AppInstaller.Interfaces.IntelligenceFileType.SkillReference),
+                    (@"incident-reporting\templates\severity.json", Skyline.AppInstaller.Interfaces.IntelligenceFileType.SkillReference),
+                    ("standalone", Skyline.AppInstaller.Interfaces.IntelligenceFileType.Skill),
+                    ("legacy", Skyline.AppInstaller.Interfaces.IntelligenceFileType.Skill),
+                    ("legacy-in-folder", Skyline.AppInstaller.Interfaces.IntelligenceFileType.Skill),
+                });
+                result.Single(file => file.Identifier == @"incident-reporting\templates\severity.json").Content.Should().Be("{ \"levels\": [] }");
+                IntelligenceNameValidator.Validate(result, logger).Should().BeTrue();
+            }
+            finally
+            {
+                Directory.Delete(projectDirectory, recursive: true);
+            }
+        }
+
         private static (IReadOnlyCollection<Skyline.AppInstaller.Interfaces.IAppPackageIntelligenceFile>, TestLogCollector) BuildIntelligenceProject(string projectDirectory)
         {
             var project = Project.Load(Path.Combine(projectDirectory, "MyPackage.csproj"));

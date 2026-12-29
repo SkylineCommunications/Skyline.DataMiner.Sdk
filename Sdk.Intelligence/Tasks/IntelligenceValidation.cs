@@ -3,6 +3,7 @@
     using System;
     using System.Collections.Generic;
     using System.IO;
+    using System.Linq;
 
     using Microsoft.Build.Framework;
     using Microsoft.Build.Utilities;
@@ -48,9 +49,12 @@
         private bool ValidateIntelligenceFiles(IReadOnlyCollection<Helper.IntelligenceSourceFile> intelligenceFiles)
         {
             var isValid = true;
+            var skillReferences = new HashSet<Helper.IntelligenceSourceFile>(
+                SkillFolders.Load(ProjectDirectory, intelligenceFiles).SelectMany(folder => folder.References));
             foreach (var file in intelligenceFiles)
             {
-                if (!TryGetArtifactType(file.RelativePath, out var artifactType))
+                // Skill references are free-form resources without front matter.
+                if (skillReferences.Contains(file) || !TryGetArtifactType(file.RelativePath, out var artifactType))
                 {
                     continue;
                 }
