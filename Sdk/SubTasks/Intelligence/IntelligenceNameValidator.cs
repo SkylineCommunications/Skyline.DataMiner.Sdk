@@ -12,6 +12,7 @@ namespace Skyline.DataMiner.Sdk.SubTasks.Intelligence
         internal static bool Validate(IEnumerable<IAppPackageIntelligenceFile> intelligenceFiles, ILogCollector logger)
         {
             var duplicateNames = intelligenceFiles
+                .Where(file => file.FileType != IntelligenceFileType.SkillReference)
                 .GroupBy(file => new
                 {
                     Category = GetNameCategory(file.FileType),

@@ -21,10 +21,10 @@
             try
             {
                 var buildResult = new List<IAppPackageIntelligenceFile>();
-                var intelligenceFiles = LoadIntelligenceFiles(data);
+                var intelligenceFiles = IntelligenceHelper.LoadIntelligenceFiles(data.Project.ProjectDirectory);
 
                 buildResult.AddRange(BuildAgents(intelligenceFiles, logger));
-                buildResult.AddRange(BuildSkills(intelligenceFiles, logger));
+                buildResult.AddRange(BuildSkills(data.Project.ProjectDirectory, intelligenceFiles, logger));
                 buildResult.AddRange(BuildDomTools(intelligenceFiles, logger));
                 buildResult.AddRange(BuildDataSourceTools(intelligenceFiles, logger));
                 buildResult.AddRange(BuildScriptTools(intelligenceFiles, logger));
@@ -67,11 +67,16 @@
             }
         }
 
-        private static IEnumerable<IAppPackageIntelligenceFile> BuildSkills(IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles, ISdkLogCollector logger)
+        private static IEnumerable<IAppPackageIntelligenceFile> BuildSkills(string projectDirectory, IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> intelligenceFiles, ISdkLogCollector logger)
         {
+            var skillFolders = SkillFolders.Load(projectDirectory, intelligenceFiles).ToDictionary(folder => folder.SkillFile);
+            var skillReferences = new HashSet<IntelligenceHelper.IntelligenceSourceFile>(
+                skillFolders.Values.SelectMany(folder => folder.References));
+
             foreach (var skill in intelligenceFiles.Where(file =>
-                file.RelativePath.StartsWith(@"Skills\", StringComparison.OrdinalIgnoreCase) ||
-                file.RelativePath.StartsWith(@"Skills/", StringComparison.OrdinalIgnoreCase)))
+                !skillReferences.Contains(file) &&
+                (file.RelativePath.StartsWith(@"Skills\", StringComparison.OrdinalIgnoreCase) ||
+                 file.RelativePath.StartsWith(@"Skills/", StringComparison.OrdinalIgnoreCase))))
             {
                 Frontmatter frontmatter;
 
@@ -90,6 +95,19 @@
                 }
 
                 yield return new AppPackageIntelligenceFile(frontmatter.Name, skill.Content, IntelligenceFileType.Skill);
+
+                if (!skillFolders.TryGetValue(skill, out var skillFolder))
+                {
+                    continue;
+                }
+
+                foreach (var reference in skillFolder.References)
+                {
+                    // The package creator places the file at Skills\<identifier>, so the identifier keeps the file extension.
+                    var identifier = $@"{frontmatter.Name}\{skillFolder.GetPathInSkillFolder(reference)}";
+
+                    yield return new AppPackageIntelligenceFile(identifier, reference.Content, IntelligenceFileType.SkillReference);
+                }
             }
         }
 
@@ -170,11 +188,5 @@
                 yield return new AppPackageIntelligenceFile(frontmatter.Name, script.Content, IntelligenceFileType.ScriptTool);
             }
         }
-
-        private static IReadOnlyCollection<IntelligenceHelper.IntelligenceSourceFile> LoadIntelligenceFiles(PackageCreationData data)
-        {
-            return IntelligenceHelper.LoadIntelligenceFiles(data.Project.ProjectDirectory);
-        }
-
     }
 }
